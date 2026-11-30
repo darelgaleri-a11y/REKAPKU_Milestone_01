@@ -1,31 +1,41 @@
 {
   "project": "REKAPKU",
-  "version": "0.3.0",
-  "milestone": "01-foundation",
-  "status": "m03-transaction-management-implemented",
+  "version": "0.4.0",
+  "milestone": "04-dashboard-reporting-export",
+  "status": "m04-implemented-runtime-build-not-verified",
   "platform": "PWA",
   "architecture": "offline-first",
   "frontend": "React + TypeScript + Vite",
   "local_database": "IndexedDB via Dexie.js (schema v3)",
   "implemented": [
-    "professional dashboard shell",
-    "PWA manifest and service worker configuration",
-    "local database initialization",
-    "business unit CRUD and archive",
-    "unit alias management",
-    "online/offline and database status indicators"
+    "PWA shell and offline-first local database",
+    "business unit CRUD, aliases, archive and restore activation",
+    "WhatsApp import paste/TXT, parser preview, evidence, duplicate/conflict hints and approval",
+    "manual and imported transaction ledger",
+    "correction workflow with audit before/after",
+    "soft delete, restore, void and period locks",
+    "dashboard income, expense, net difference and review KPIs",
+    "dashboard monthly trend and per-unit income contribution",
+    "daily, monthly, yearly, unit, category and transaction detail reports",
+    "date range and unit filters with common presets",
+    "seven-sheet XLSX export",
+    "JSON backup of all local tables with SHA-256 checksum",
+    "validated preview and atomic replacement restore"
   ],
   "not_yet_implemented": [
-    "WhatsApp parser",
-    "transactions ledger",
-    "XLSX export",
-    "AI revenue analysis",
-    "Supabase authentication and sync"
+    "Local deterministic analytics and offline AI Analysis page (M05)",
+    "Optional cloud AI gateway and consent (M06)",
+    "Supabase Auth, PostgreSQL RLS, cloud sync and multiuser (M06)",
+    "Production hardening, UAT and release verification (M07)"
   ],
   "milestones": {
-    "M01": "foundation",
+    "M01": "foundation-and-local-database",
     "M02": "whatsapp-import-engine",
-    "M03": "transaction-management-audit-trail"
+    "M03": "transaction-management-audit-trail",
+    "M04": "dashboard-reporting-xlsx-backup-restore",
+    "M05": "local-analytics-and-ai-analysis",
+    "M06": "optional-cloud-ai-and-sync",
+    "M07": "hardening-uat-release"
   },
   "implemented_features": [
     "paste WhatsApp",
@@ -44,8 +54,8 @@
   ],
   "limitations": [
     "Parser requires validation against sanitized real WhatsApp samples",
-    "No XLSX, analytics, cloud sync, or AI in M02",
-    "Local actor is a fixed admin placeholder; authentication/roles are not implemented",
-    "M02 imported transaction record compatibility remains transitional"
+    "Local actor remains a fixed admin placeholder; authentication and roles are not implemented",
+    "Runtime React/Vite build and Vitest suite were not executable in the current environment because dependencies could not be installed",
+    "Backup restore accepts only current local schema version 3"
   ]
 }

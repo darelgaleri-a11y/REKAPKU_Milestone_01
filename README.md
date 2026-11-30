@@ -1,98 +1,58 @@
-# REKAPKU — Milestone 01: Foundation
+# REKAPKU — Milestone 04
 
-Implementasi awal aplikasi REKAPKU berdasarkan Project Design Pack v0.2.
+REKAPKU adalah aplikasi PWA offline-first untuk pencatatan dan rekap keuangan unit usaha. Implementasi ini melanjutkan source kumulatif M01–M03, bukan proyek baru.
 
-## Milestone saat ini
-M01 Foundation + M02 WhatsApp Import Engine.
+## Status milestone
 
-## Milestone saat ini
-M01 Foundation + M02 WhatsApp Import Engine.
+| Milestone | Cakupan |
+|---|---|
+| M01 | PWA, IndexedDB, design system, master unit |
+| M02 | Import WhatsApp, parser, preview, bukti sumber, approval |
+| M03 | Ledger transaksi, input manual, koreksi, audit, soft delete, void, period lock |
+| M04 | Dashboard, laporan harian/bulanan/tahunan, rekap unit/kategori, XLSX, backup/restore |
+| M05 | Analytics engine lokal dan halaman AI Analysis |
+| M06 | Cloud AI opsional, Supabase Auth, PostgreSQL RLS, sinkronisasi |
+| M07 | Hardening, UAT, dan release |
 
-## Yang sudah dibuat
-- React + TypeScript + Vite.
-- PWA manifest dan service worker melalui `vite-plugin-pwa`.
-- IndexedDB lokal menggunakan Dexie.
-- Dashboard profesional tanpa angka transaksi palsu.
-- Master Unit Usaha: tambah, edit, cari, arsipkan/aktifkan.
-- Alias unit digunakan oleh parser WhatsApp.
-- Import WhatsApp melalui paste chat atau upload TXT.
-- Preview, koreksi, bukti pesan sumber, deteksi duplikat/konflik, approve/reject.
-- Kandidat yang disetujui masuk ledger lokal; LIBUR/TUTUP tidak menjadi transaksi Rp0.
-- Indikator online/offline dan status database lokal.
-- Struktur modul yang siap dikembangkan.
-
-## Yang belum dibuat
-- Parser WhatsApp.
-- Input dan ledger transaksi.
-- Laporan dan ekspor Excel.
-- Analytics engine dan AI.
-- Supabase, login, sinkronisasi cloud, dan multiuser.
-
-Fitur tersebut sengaja belum diaktifkan. M01 fokus memastikan database lokal dan master data stabil terlebih dahulu.
+## Fitur M04
+- Dashboard KPI pemasukan, pengeluaran, selisih, dan impor yang perlu ditinjau.
+- Tren pendapatan dan kontribusi unit.
+- Laporan harian, bulanan, tahunan, per unit, per kategori, dan rincian transaksi.
+- Filter periode dan unit usaha.
+- Export Excel tujuh sheet.
+- Backup seluruh database lokal ke JSON dengan checksum SHA-256.
+- Restore dengan validasi, pratinjau jumlah record, dan konfirmasi sebelum penggantian data.
 
 ## Persyaratan
 - Node.js 20.19+ atau 22.12+.
 - npm 10+.
-- Browser modern yang mendukung IndexedDB dan Service Worker.
+- Browser modern dengan IndexedDB, Blob, TextEncoder, dan Web Crypto API.
 
-## Menjalankan aplikasi
+## Menjalankan
 ```bash
 npm install
 npm run dev
 ```
 
-## Build produksi
+## Tes dan build
 ```bash
+npm test
 npm run build
 npm run preview
 ```
 
-## Menjalankan tes
-```bash
-npm test
-```
-
-## Menguji offline
-1. Jalankan `npm run build`.
-2. Jalankan `npm run preview`.
-3. Buka URL lokal melalui browser.
-4. Muat aplikasi sekali saat online.
-5. Putuskan jaringan dan muat ulang halaman.
-6. Coba buka menu Unit Usaha dan tambah data.
-7. Data unit tetap berada di IndexedDB browser/perangkat yang sama.
-
-Catatan: pada mode dev, service worker sengaja tidak diaktifkan. Pengujian offline dilakukan melalui hasil build/preview atau deployment HTTPS.
-
-## Database lokal
-Database bernama `rekapku-local`, dengan tabel:
-- `businessUnits`
-- `appSettings`
-
-Data tidak otomatis terkirim ke server mana pun. Menghapus data browser dapat menghapus database lokal; buat fitur backup pada milestone berikutnya sebelum memakai aplikasi untuk pencatatan operasional.
+## Catatan data dan privasi
+- Database lokal berada di IndexedDB perangkat/browser yang digunakan.
+- File backup dapat memuat raw chat WhatsApp, bukti sumber, transaksi, dan audit. Simpan file di tempat aman.
+- Restore mengganti seluruh data lokal, bukan menggabungkannya. Buat backup terbaru sebelum restore.
+- Selisih pemasukan-pengeluaran bukan laba bersih.
+- Cloud AI, autentikasi, multiuser, dan sinkronisasi belum diimplementasikan.
 
 ## Struktur
-```text
-src/
-  components/
-  features/units/
-  lib/db.ts
-  types/
-  App.tsx
-  main.tsx
-  styles.css
-public/
-  rekapku-icon.svg
-```
+- `src/features/transactions/` — ledger dan audit trail.
+- `src/features/reports/` — agregasi, laporan, XLSX, backup, restore.
+- `src/features/whatsapp-import/` — parser dan review impor.
+- `src/lib/db.ts` — database lokal Dexie.
+- `docs/MILESTONE_01.md` sampai `docs/MILESTONE_04.md` — catatan milestone.
 
-## Catatan keamanan
-- Belum ada autentikasi karena versi ini hanya database lokal satu perangkat.
-- Jangan gunakan perangkat bersama tanpa kunci layar.
-- Jangan memasukkan data transaksi operasional dalam versi ini sebelum backup/restore tersedia.
-- Jangan menaruh secret API atau kredensial Supabase di frontend.
-
-Lihat `docs/MILESTONE_02.md` untuk cakupan, batasan, dan skenario uji.
-
-Lihat `docs/MILESTONE_02.md` untuk cakupan, batasan, dan skenario uji.
-
-## Milestone 03
-Transaction management, manual input, correction workflow, audit trail, soft delete, void, and period locking are implemented. See `docs/MILESTONE_03.md`.
+Lihat `docs/MILESTONE_04.md` untuk rincian implementasi, aturan bisnis, pengujian, dan batasan verifikasi.

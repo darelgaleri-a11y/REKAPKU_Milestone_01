@@ -9,6 +9,8 @@ import { db, initializeLocalDatabase } from "./lib/db";
 import UnitManager from "./features/units/UnitManager";
 import WhatsAppImportPage from "./features/whatsapp-import/WhatsAppImportPage";
 import TransactionsPage from "./features/transactions/TransactionsPage";
+import ReportsPage from "./features/reports/ReportsPage";
+import { getReportData } from "./features/reports/reportRepository";
 import PageHeader from "./components/PageHeader";
 import StatusPill from "./components/StatusPill";
 
@@ -89,6 +91,12 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageId) => void }) {
     .map((unit) => unit.updatedAt)
     .sort()
     .at(-1);
+  const currentDate = new Date();
+  const reportStart = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,"0")}-01`;
+  const reportEnd = `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,"0")}-${String(currentDate.getDate()).padStart(2,"0")}`;
+  const monthReport = useLiveQuery(() => getReportData({ startDate: reportStart, endDate: reportEnd }), [reportStart, reportEnd], undefined);
+  const reviewCount = useLiveQuery(() => db.importItems.where("reviewStatus").anyOf(["pending","needs_review"]).count(), [], 0);
+  const money = (value:number) => new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value);
 
   return (
     <>
@@ -97,7 +105,7 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageId) => void }) {
         description="Pusat kendali pencatatan dan performa keuangan unit usaha."
         actions={
           <>
-            <span className="period-label">Data lokal · Semua periode</span>
+            <span className="period-label">Data lokal · Bulan berjalan</span>
             <button className="button primary" onClick={() => onNavigate("units")}>
               <Plus size={16} /> Tambah Unit
             </button>
@@ -108,65 +116,63 @@ function Dashboard({ onNavigate }: { onNavigate: (page: PageId) => void }) {
       <div className="kpi-grid">
         <article className="kpi-card">
           <div className="kpi-label"><span>Total Pemasukan</span><span className="kpi-icon blue"><BarChart3 size={17} /></span></div>
-          <strong className="kpi-value">Belum ada data</strong>
-          <span className="kpi-foot">Menunggu transaksi pertama</span>
+          <strong className="kpi-value">{money(monthReport?.totals.income ?? 0)}</strong>
+          <span className="kpi-foot">Bulan berjalan · transaksi terkonfirmasi</span>
         </article>
         <article className="kpi-card">
           <div className="kpi-label"><span>Total Pengeluaran</span><span className="kpi-icon amber"><Activity size={17} /></span></div>
-          <strong className="kpi-value">Belum ada data</strong>
-          <span className="kpi-foot">Modul transaksi menyusul</span>
+          <strong className="kpi-value">{money(monthReport?.totals.expense ?? 0)}</strong>
+          <span className="kpi-foot">Bulan berjalan · transaksi terkonfirmasi</span>
         </article>
         <article className="kpi-card">
-          <div className="kpi-label"><span>Unit Usaha Aktif</span><span className="kpi-icon teal"><Building2 size={17} /></span></div>
-          <strong className="kpi-value">{activeUnits.length}</strong>
-          <span className="kpi-foot">{units.length} unit tersimpan di perangkat</span>
+          <div className="kpi-label"><span>Selisih Pemasukan</span><span className="kpi-icon teal"><ShieldCheck size={17} /></span></div>
+          <strong className="kpi-value">{money(monthReport?.totals.net ?? 0)}</strong>
+          <span className="kpi-foot">Bulan berjalan · bukan laba bersih</span>
         </article>
         <article className="kpi-card">
-          <div className="kpi-label"><span>Status Penyimpanan</span><span className="kpi-icon green"><Database size={17} /></span></div>
-          <strong className="kpi-value">Lokal</strong>
-          <span className="kpi-foot">IndexedDB · Offline-first</span>
+          <div className="kpi-label"><span>Perlu Ditinjau</span><span className="kpi-icon green"><Bell size={17} /></span></div>
+          <strong className="kpi-value">{reviewCount.toLocaleString("id-ID")}</strong>
+          <span className="kpi-foot">Kandidat impor WhatsApp menunggu pemeriksaan</span>
         </article>
       </div>
 
       <div className="dashboard-grid">
         <section className="panel">
           <div className="panel-heading">
-            <div><h2>Aktivitas Pendapatan</h2><p>Grafik akan tampil setelah transaksi mulai dicatat.</p></div>
-            <StatusPill tone="neutral">Belum tersedia</StatusPill>
+            <div><h2>Aktivitas Pendapatan</h2><p>Tren harian bulan berjalan dari transaksi terkonfirmasi.</p></div>
+            <StatusPill tone={monthReport?.totals.count ? "green" : "neutral"}>{monthReport?.totals.count ? `${monthReport.totals.count} transaksi` : "Belum ada data"}</StatusPill>
           </div>
-          <div className="chart-empty">
-            <div className="chart-empty-art">
-              <div className="chart-line"><span /><span /><span /><span /><span /></div>
-            </div>
-            <h3>Belum ada transaksi untuk dianalisis</h3>
-            <p>Tambahkan unit usaha terlebih dahulu. Setelah modul transaksi aktif, grafik pendapatan akan terisi otomatis.</p>
-            <button className="button secondary" onClick={() => onNavigate("units")}>Kelola Unit Usaha</button>
-          </div>
+          {monthReport?.daily.length ? <div className="dashboard-report-chart">
+            {monthReport.daily.slice(-10).map((day) => {
+              const max = Math.max(1, ...monthReport.daily.slice(-10).map((item) => item.income));
+              return <div key={day.key} title={`${day.label}: ${money(day.income)}`}><span style={{height:`${Math.max(day.income ? 4 : 0, day.income/max*100)}%`}}/><small>{day.label.slice(8,10)}</small></div>;
+            })}
+          </div> : <div className="chart-empty"><div className="chart-empty-art"><div className="chart-line"><span /><span /><span /><span /><span /></div></div><h3>Belum ada transaksi terkonfirmasi</h3><p>Catat transaksi manual atau setujui hasil Import WhatsApp. Grafik akan diperbarui otomatis.</p><button className="button secondary" onClick={() => onNavigate("transactions")}>Buka Transaksi</button></div>}
         </section>
 
         <section className="panel">
           <div className="panel-heading">
-            <div><h2>Persiapan Sistem</h2><p>Fondasi yang sudah tersedia pada versi ini.</p></div>
-            <StatusPill tone="green">M01</StatusPill>
+            <div><h2>Performa Unit Usaha</h2><p>Kontribusi pemasukan pada bulan berjalan.</p></div>
+            <StatusPill tone="green">M04</StatusPill>
           </div>
-          <div className="check-list">
-            <div><span className="check-mark">✓</span><span><b>Database lokal</b><small>IndexedDB melalui Dexie</small></span></div>
-            <div><span className="check-mark">✓</span><span><b>Master unit usaha</b><small>Tambah, edit, arsip, dan alias</small></span></div>
-            <div><span className="check-mark">✓</span><span><b>Offline app shell</b><small>PWA dan cache halaman aplikasi</small></span></div>
-            <div><span className="pending-mark">○</span><span><b>Import WhatsApp</b><small>Direncanakan pada M02</small></span></div>
-            <div><span className="pending-mark">○</span><span><b>Analisa AI</b><small>Setelah data transaksi tersedia</small></span></div>
+          <div className="unit-performance-list">
+            {(monthReport?.units ?? []).filter((unit) => unit.income > 0).slice(0,5).map((unit) => <div key={unit.unitId}>
+              <span><b>{unit.label}</b><small>{unit.count} transaksi</small></span><strong>{money(unit.income)}</strong>
+              <i><span style={{width:`${Math.max(2,unit.contribution*100)}%`}}/></i>
+            </div>)}
+            {!monthReport?.units.some((unit) => unit.income > 0) ? <p className="muted-copy">Belum ada kontribusi pemasukan pada periode ini.</p> : null}
           </div>
           <div className="last-change">
-            <span>Perubahan master data terakhir</span>
-            <b>{lastUpdated ? new Date(lastUpdated).toLocaleString("id-ID") : "Belum ada perubahan"}</b>
+            <span>Unit aktif · pembaruan master data</span>
+            <b>{activeUnits.length} unit · {lastUpdated ? new Date(lastUpdated).toLocaleDateString("id-ID") : "Belum ada perubahan"}</b>
           </div>
         </section>
       </div>
 
       <section className="quick-actions">
         <div><span className="quick-icon"><Building2 size={18} /></span><span><b>Master Unit</b><small>Kelola nama dan alias unit</small></span><button onClick={() => onNavigate("units")}>Buka <ChevronDown size={14} /></button></div>
-        <div><span className="quick-icon"><MessageSquareText size={18} /></span><span><b>Import WhatsApp</b><small>Modul berikutnya, M02</small></span><StatusPill tone="neutral">Segera</StatusPill></div>
-        <div><span className="quick-icon"><Sparkles size={18} /></span><span><b>AI Analisa</b><small>Menunggu data transaksi</small></span><StatusPill tone="neutral">Segera</StatusPill></div>
+        <div><span className="quick-icon"><MessageSquareText size={18} /></span><span><b>Import WhatsApp</b><small>Tempel chat dan tinjau kandidat</small></span><button onClick={() => onNavigate("import")}>Buka <ChevronDown size={14}/></button></div>
+        <div><span className="quick-icon"><FileSpreadsheet size={18} /></span><span><b>Laporan Keuangan</b><small>Rekap periode dan ekspor Excel</small></span><button onClick={() => onNavigate("reports")}>Buka <ChevronDown size={14}/></button></div>
       </section>
     </>
   );
@@ -263,9 +269,10 @@ export default function App() {
           {page === "units" ? <UnitManager /> : null}
           {page === "import" ? <WhatsAppImportPage /> : null}
           {page === "transactions" ? <TransactionsPage /> : null}
-          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" ? <PlaceholderPage page={page} /> : null}
+          {page === "reports" ? <ReportsPage /> : null}
+          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" ? <PlaceholderPage page={page} /> : null}
         </div>
-        <footer className="app-footer"><span>REKAPKU v0.1.0 · Milestone 01</span><span>Offline-first finance workspace</span></footer>
+        <footer className="app-footer"><span>REKAPKU v0.4.0 · Milestone 04</span><span>Offline-first finance workspace</span></footer>
       </main>
     </div>
   );
