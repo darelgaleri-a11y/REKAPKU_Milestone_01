@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, FileText, MessageSquareText, Plus, Search, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, FileText, MessageSquareText, Plus, Search, Upload, X } from "lucide-react";
 import { db } from "../../lib/db";
 import PageHeader from "../../components/PageHeader";
 import StatusPill from "../../components/StatusPill";
