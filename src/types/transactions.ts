@@ -21,6 +21,7 @@ export type FinancialTransaction = {
   status: TransactionStatus;
   deletedAt: string | null;
   version: number;
+  syncBaseVersion?: number;
 };
 
 export type AuditLog = {

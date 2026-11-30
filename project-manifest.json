@@ -1,12 +1,12 @@
 {
   "project": "REKAPKU",
-  "version": "0.6.0",
-  "milestone": "06-optional-cloud-ai-gateway",
-  "status": "m06-implemented-edge-function-deployment-and-runtime-verification-pending",
+  "version": "0.7.0",
+  "milestone": "07-security-hardening-cloud-sync",
+  "status": "m07-implemented-pending-supabase-staging-and-full-build-verification",
   "platform": "PWA",
   "architecture": "offline-first",
   "frontend": "React + TypeScript + Vite",
-  "local_database": "IndexedDB via Dexie.js (schema v4)",
+  "local_database": "IndexedDB via Dexie.js (schema v5)",
   "implemented": [
     "PWA shell and offline-first local database",
     "business unit CRUD, aliases, archive and restore activation",
@@ -34,13 +34,31 @@
     "Provider API key stored only in Edge Function secrets",
     "Server-side analysis run and insight history with model/prompt/dataset metadata",
     "Per-user rolling 24-hour Cloud AI usage limit",
-    "Restricted server feedback RPC for cloud insights"
+    "Restricted server feedback RPC for cloud insights",
+    "tenant-scoped Supabase RLS and least-privilege grants",
+    "AES-256-GCM encrypted local backup with PBKDF2-SHA256",
+    "session-scoped Supabase browser authentication",
+    "static hosting security headers and Content Security Policy",
+    "GitHub Actions unit-test and production-build quality gate",
+    "cross-tenant foreign-key integrity triggers",
+    "database-enforced period locks and physical transaction delete guard",
+    "database-side transaction before/after audit snapshots",
+    "AES-256-GCM encrypted backup and authenticated restore",
+    "session-scoped Supabase auth storage with in-memory fallback",
+    "GitHub Actions test and production build workflow",
+    "M07 tenant-scoped RLS, least-privilege grants, cross-tenant reference guards, period-lock enforcement, and append-only audit",
+    "M07 AES-256-GCM encrypted backup, session-scoped auth storage, security headers, and CI quality gate",
+    "actor-bound audit attribution for transactions, import review, and Cloud AI consent",
+    "M07 version-aware cloud transaction sync with durable local outbox",
+    "M07 remote pull and explicit conflict queue/resolution",
+    "M07 business-unit sync with explicit value conflict detection",
+    "M07 device session registration, heartbeat, listing and revocation",
+    "M07 transaction sync version guard and tenant-scoped sync security"
   ],
   "not_yet_implemented": [
-    "Supabase PostgreSQL ledger sync and idempotent outbox",
-    "Multi-device conflict queue and resolution",
-    "User invitation/provisioning and full role management UI",
-    "Production staging deployment and end-to-end Cloud AI verification"
+    "MFA enrollment, user invitation/provisioning, and full role management UI",
+    "Production staging deployment, cross-tenant penetration testing, and formal Android UAT",
+    "Full npm test and production build verification in an environment with installed dependencies"
   ],
   "milestones": {
     "M01": "foundation-and-local-database",
@@ -49,7 +67,7 @@
     "M04": "dashboard-reporting-xlsx-backup-restore",
     "M05": "local-analytics-and-ai-analysis",
     "M06": "optional-cloud-ai-auth-foundation",
-    "M07": "hardening-uat-release"
+    "M07": "security-hardening-cloud-sync-device-sessions"
   },
   "implemented_features": [
     "paste WhatsApp",
@@ -68,19 +86,22 @@
     "optional Cloud AI login through Supabase Auth",
     "explicit owner/admin organization consent and revocation",
     "aggregate-only data minimization and neutral unit labels",
-    "server-side AI gateway schema validation and usage guard"
+    "server-side AI gateway schema validation and usage guard",
+    "version-aware cloud transaction sync",
+    "local sync outbox and conflict queue",
+    "explicit transaction conflict resolution",
+    "business unit cloud sync",
+    "device session listing and revocation",
+    "tenant-scoped Supabase RLS policies"
   ],
   "limitations": [
-    "Parser requires validation against sanitized real WhatsApp samples",
-    "Runtime React/Vite build and Vitest suite were not executable in the current environment because dependencies could not be installed",
-    "Coverage counts only explicit report markers imported from WhatsApp; it does not infer missed reports from calendar gaps",
-    "Forecasting is not enabled because the M05 local engine does not yet have sufficient historical validation",
-    "No LLM/cloud AI is called in M05; all insight text is generated locally from deterministic metrics",
-    "Full React/Vite build and Vitest suite must be run in an environment with dependencies installed",
-    "Cloud AI gateway requires Supabase migrations, active auth users/profiles, Edge Function deployment and provider secrets",
-    "Cloud payload is validated for schema and aggregate consistency but not reconciled against a server-authoritative ledger until cloud sync milestone",
-    "AI output is qualitative only; numeric claims are rejected so displayed figures remain local-engine evidence",
-    "Cloud Auth in M06 is scoped to optional AI login and does not replace the local admin identity or provide full user/role management.",
-    "Ledger cloud sync, idempotent outbox, and multi-device conflict resolution remain pending; M06 implements the Cloud AI/Auth foundation only."
+    "WhatsApp parser still requires UAT against sanitized real-world samples",
+    "Full React/Vite build and Vitest suite have not run in this environment because dependencies are unavailable",
+    "Supabase migrations and Edge Function require staging deployment and end-to-end verification",
+    "Cloud AI payload is schema-validated but is not yet reconciled against a server-authoritative ledger snapshot",
+    "M07 sync does not include raw WhatsApp evidence, aliases, period locks, or local AI analysis history",
+    "Supabase staging RLS and multi-device integration tests remain required",
+    "Cloud sync requires owner/admin role and an active organization profile",
+    "Revoking a device session blocks this app's sync flow but does not globally revoke the Supabase Auth refresh token"
   ]
 }

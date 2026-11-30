@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Activity, BarChart3, Bell, Building2, ChevronDown, CloudOff,
+  Activity, BarChart3, Bell, Building2, ChevronDown, Cloud, CloudOff,
   Database, FileSpreadsheet, Home, Menu, MessageSquareText, Plus, Settings,
   ShieldCheck, Sparkles, Wifi, X
 } from "lucide-react";
@@ -11,11 +11,12 @@ import WhatsAppImportPage from "./features/whatsapp-import/WhatsAppImportPage";
 import TransactionsPage from "./features/transactions/TransactionsPage";
 import ReportsPage from "./features/reports/ReportsPage";
 import AIAnalysisPage from "./features/ai-analysis/AIAnalysisPage";
+import SyncPage from "./features/sync/SyncPage";
 import { getReportData } from "./features/reports/reportRepository";
 import PageHeader from "./components/PageHeader";
 import StatusPill from "./components/StatusPill";
 
-type PageId = "dashboard" | "units" | "import" | "transactions" | "reports" | "ai" | "settings";
+type PageId = "dashboard" | "units" | "import" | "transactions" | "reports" | "ai" | "sync" | "settings";
 
 const pageLabels: Record<PageId, string> = {
   dashboard: "Dashboard",
@@ -24,6 +25,7 @@ const pageLabels: Record<PageId, string> = {
   transactions: "Transaksi",
   reports: "Laporan",
   ai: "AI Analisa",
+  sync: "Sinkronisasi Cloud",
   settings: "Pengaturan"
 };
 
@@ -34,10 +36,11 @@ const navigation: { id: PageId; label: string; icon: typeof Home; group: string 
   { id: "units", label: "Unit Usaha", icon: Building2, group: "WORKSPACE" },
   { id: "reports", label: "Laporan", icon: FileSpreadsheet, group: "WORKSPACE" },
   { id: "ai", label: "AI Analisa", icon: Sparkles, group: "WORKSPACE" },
+  { id: "sync", label: "Sinkronisasi", icon: Cloud, group: "WORKSPACE" },
   { id: "settings", label: "Pengaturan", icon: Settings, group: "PREFERENCES" }
 ];
 
-function PlaceholderPage({ page }: { page: Exclude<PageId, "dashboard" | "units"> }) {
+function PlaceholderPage({ page }: { page: Exclude<PageId, "dashboard" | "units" | "sync"> }) {
   const details: Record<typeof page, { title: string; description: string; icon: typeof Database; milestone: string }> = {
     import: {
       title: "Import WhatsApp",
@@ -272,9 +275,10 @@ export default function App() {
           {page === "transactions" ? <TransactionsPage /> : null}
           {page === "reports" ? <ReportsPage /> : null}
           {page === "ai" ? <AIAnalysisPage /> : null}
-          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" && page !== "ai" ? <PlaceholderPage page={page} /> : null}
+          {page === "sync" ? <SyncPage /> : null}
+          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" && page !== "ai" && page !== "sync" ? <PlaceholderPage page={page} /> : null}
         </div>
-        <footer className="app-footer"><span>REKAPKU v0.6.0 · Milestone 06</span><span>Offline-first finance workspace</span></footer>
+        <footer className="app-footer"><span>REKAPKU v0.7.0 · Milestone 07</span><span>Offline-first finance workspace</span></footer>
       </main>
     </div>
   );

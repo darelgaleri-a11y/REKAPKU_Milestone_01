@@ -62,6 +62,8 @@ export type LedgerTransaction = {
   createdAt: string;
   source: "whatsapp_import";
   status: "confirmed";
+  version?: number;
+  syncBaseVersion?: number;
 };
 
 export type ParsedPreview = {

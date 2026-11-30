@@ -5,7 +5,7 @@ import { Archive, BarChart3, CalendarDays, Download, FileSpreadsheet, RefreshCw,
 import PageHeader from "../../components/PageHeader";
 import StatusPill from "../../components/StatusPill";
 import { db } from "../../lib/db";
-import { createBackupPayload, getBackupCounts, parseBackupText, restoreBackupPayload, type BackupPayload } from "./backupService";
+import { createBackupPayload, decryptBackupText, encryptBackupPayload, getBackupCounts, parseBackupText, restoreBackupPayload, type BackupPayload } from "./backupService";
 import { downloadBlob, safeFilename } from "./download";
 import { getReportData, type ReportBucket, type ReportData } from "./reportRepository";
 import { createXlsxBlob } from "./xlsxExport";
@@ -60,6 +60,9 @@ export default function ReportsPage() {
   const [notice,setNotice]=useState("");
   const [restoreCandidate,setRestoreCandidate]=useState<{payload:BackupPayload;filename:string}|null>(null);
   const [restoreBusy,setRestoreBusy]=useState(false);
+  const [passwordDialog,setPasswordDialog]=useState<{mode:"encrypt"}|{mode:"decrypt";file:File}|null>(null);
+  const [backupPassword,setBackupPassword]=useState("");
+  const [passwordBusy,setPasswordBusy]=useState(false);
   const fileRef=useRef<HTMLInputElement>(null);
   const data=useLiveQuery(()=>getReportData({startDate,endDate,unitId:unitId||undefined}),[startDate,endDate,unitId],undefined);
   const periodLabel=`${startDate} s.d. ${endDate}`;
@@ -110,15 +113,43 @@ export default function ReportsPage() {
     } catch(e) {setError(e instanceof Error?e.message:"Backup gagal dibuat.");}
     finally {setBusy(false);}
   }
+  function exportEncryptedBackup() {
+    setError("");setNotice("");setBackupPassword("");
+    setPasswordDialog({mode:"encrypt"});
+  }
   async function readBackup(file?:File) {
     if(!file)return;
     setError("");setNotice("");
-    if(file.size>50*1024*1024){setError("Ukuran backup melebihi batas 50 MB.");return;}
+    const encryptedFile = file.name.toLowerCase().endsWith(".enc");
+    const sizeLimit = encryptedFile ? 70 * 1024 * 1024 : 50 * 1024 * 1024;
+    if(file.size>sizeLimit){setError(`Ukuran backup ${encryptedFile ? "terenkripsi" : "JSON"} melebihi batas ${encryptedFile ? "70" : "50"} MB.`);if(fileRef.current)fileRef.current.value="";return;}
     try {
+      if(file.name.toLowerCase().endsWith(".enc")) {
+        setBackupPassword("");
+        setPasswordDialog({mode:"decrypt",file});
+        return;
+      }
       const payload=await parseBackupText(await file.text());
       setRestoreCandidate({payload,filename:file.name});
     } catch(e) {setError(e instanceof Error?e.message:"File backup tidak dapat dibaca.");}
-    if(fileRef.current)fileRef.current.value="";
+    finally {if(fileRef.current)fileRef.current.value="";}
+  }
+  async function processPasswordDialog() {
+    if(!passwordDialog)return;
+    setPasswordBusy(true);setError("");setNotice("");
+    try {
+      if(passwordDialog.mode==="encrypt") {
+        const payload=await createBackupPayload();
+        const encrypted=await encryptBackupPayload(payload,backupPassword);
+        downloadBlob(new Blob([encrypted],{type:"application/octet-stream"}),`REKAPKU-Backup-Terenkripsi-${today()}.rekapku.enc`);
+        setNotice("Backup terenkripsi AES-256-GCM berhasil dibuat. Simpan kata sandi secara terpisah.");
+      } else {
+        const payload=await decryptBackupText(await passwordDialog.file.text(),backupPassword);
+        setRestoreCandidate({payload,filename:passwordDialog.file.name});
+      }
+      setPasswordDialog(null);setBackupPassword("");
+    } catch(e) {setError(e instanceof Error?e.message:"Proses backup terenkripsi gagal.");}
+    finally {setPasswordBusy(false);}
   }
   async function confirmRestore() {
     if(!restoreCandidate)return;
@@ -134,9 +165,10 @@ export default function ReportsPage() {
   return <>
     <PageHeader title="Laporan Keuangan" description="Rekap terverifikasi per periode, unit usaha, dan kategori. Perhitungan berjalan lokal tanpa koneksi internet." actions={<>
       <button className="button secondary" disabled={!data||busy} onClick={()=>void exportBackup()}><Archive size={15}/> Backup JSON</button>
+      <button className="button secondary" disabled={!data||busy} onClick={()=>void exportEncryptedBackup()}><ShieldCheck size={15}/> Backup terenkripsi</button>
       <button className="button secondary" onClick={()=>fileRef.current?.click()}><RefreshCw size={15}/> Restore</button>
       <button className="button primary" disabled={!data||busy} onClick={()=>void exportExcel()}><FileSpreadsheet size={15}/> {busy?"Memproses...":"Export Excel"}</button>
-      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e=>void readBackup(e.target.files?.[0])}/>
+      <input ref={fileRef} type="file" accept=".json,.enc,application/json,application/octet-stream" hidden onChange={e=>void readBackup(e.target.files?.[0])}/>
     </>}/>
     <section className="panel report-filter-panel">
       <div className="report-filter-heading"><div><h2><CalendarDays size={16}/> Parameter laporan</h2><p>Hanya transaksi terkonfirmasi yang tidak diarsipkan dihitung.</p></div><StatusPill tone="green">Data lokal terverifikasi</StatusPill></div>
@@ -168,11 +200,19 @@ export default function ReportsPage() {
       </section>
       <p className="report-disclaimer">Catatan: Selisih adalah pemasukan dikurangi pengeluaran yang tercatat. Angka ini bukan laba bersih karena biaya, kewajiban, dan penyesuaian yang belum dicatat tidak dihitung.</p>
     </>}
+    {passwordDialog?<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!passwordBusy){setPasswordDialog(null);setBackupPassword("");}}}><section className="modal-card restore-modal" role="dialog" aria-modal="true" aria-labelledby="backup-password-title">
+      <div className="modal-header"><div><span className="eyebrow">ENCRYPTED BACKUP</span><h2 id="backup-password-title">{passwordDialog.mode==="encrypt"?"Buat backup terenkripsi":"Buka backup terenkripsi"}</h2></div><button className="icon-button" disabled={passwordBusy} onClick={()=>{setPasswordDialog(null);setBackupPassword("");}} aria-label="Tutup"><X size={18}/></button></div>
+      <p className="muted-copy">{passwordDialog.mode==="encrypt"?"Gunakan kata sandi unik minimal 12 karakter. Simpan terpisah dari file backup.":"Masukkan kata sandi yang digunakan saat backup dibuat. Kata sandi tidak disimpan oleh REKAPKU."}</p>
+      {error?<div className="form-error" role="alert">{error}</div>:null}
+      <label className="field"><span>Kata sandi backup</span><input type="password" autoComplete={passwordDialog.mode==="encrypt"?"new-password":"current-password"} value={backupPassword} onChange={e=>setBackupPassword(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!passwordBusy)void processPasswordDialog();}} autoFocus/></label>
+      {passwordDialog.mode==="encrypt"&&backupPassword.length>0&&backupPassword.length<12?<small className="muted-copy">Minimal 12 karakter.</small>:null}
+      <div className="modal-actions"><button className="button secondary" disabled={passwordBusy} onClick={()=>{setPasswordDialog(null);setBackupPassword("");}}>Batal</button><button className="button primary" disabled={passwordBusy||!backupPassword||(passwordDialog.mode==="encrypt"&&backupPassword.length<12)} onClick={()=>void processPasswordDialog()}>{passwordBusy?"Memproses...":passwordDialog.mode==="encrypt"?"Enkripsi dan unduh":"Dekripsi backup"}</button></div>
+    </section></div>:null}
     {restoreCandidate?<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!restoreBusy)setRestoreCandidate(null);}}><section className="modal-card restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-title">
       <div className="modal-header"><div><span className="eyebrow">BACKUP VALIDATION</span><h2 id="restore-title">Konfirmasi pemulihan data</h2></div><button className="icon-button" disabled={restoreBusy} onClick={()=>setRestoreCandidate(null)} aria-label="Tutup"><X size={18}/></button></div>
       <p className="muted-copy">File <b>{restoreCandidate.filename}</b> valid. Restore akan mengganti seluruh data lokal saat ini, bukan menggabungkannya.</p>
       <div className="backup-count-grid">{Object.entries(getBackupCounts(restoreCandidate.payload)).map(([key,count])=><div key={key}><span>{key}</span><b>{count.toLocaleString("id-ID")}</b></div>)}</div>
-      <div className="backup-warning"><b>Perhatian privasi dan kehilangan data</b><p>Backup dapat berisi teks chat WhatsApp mentah dan bukti sumber. Pastikan file berasal dari sumber tepercaya. Data lokal saat ini akan ditimpa; buat backup terbaru sebelum melanjutkan.</p></div>
+      <div className="backup-warning"><b>Perhatian privasi dan kehilangan data</b><p>Backup dapat berisi teks chat WhatsApp mentah dan bukti sumber. File JSON biasa tidak terenkripsi. Untuk perlindungan tambahan, gunakan Backup terenkripsi AES-256-GCM. Restore akan menimpa data lokal saat ini; buat backup terbaru sebelum melanjutkan.</p></div>
       <div className="modal-actions"><button className="button secondary" disabled={restoreBusy} onClick={()=>setRestoreCandidate(null)}>Batal</button><button className="button primary" disabled={restoreBusy} onClick={()=>void confirmRestore()}>{restoreBusy?"Memulihkan...":"Ganti data lokal"}</button></div>
     </section></div>:null}
   </>;

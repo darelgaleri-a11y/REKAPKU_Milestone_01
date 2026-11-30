@@ -3,6 +3,7 @@ import type { AppSetting, BusinessUnit } from "../types";
 import type { ImportItem, LedgerTransaction, SourceMessage, WhatsAppImport } from "../types/import";
 import type { AuditLog, FinancialTransaction, PeriodLock } from "../types/transactions";
 import type { StoredAnalysisInsight, StoredAnalysisRun } from "../features/ai-analysis/analyticsTypes";
+import type { SyncConflict, SyncOutboxItem } from "../features/sync/syncTypes";
 
 export class RekapkuDatabase extends Dexie {
   businessUnits!: Table<BusinessUnit, string>;
@@ -15,6 +16,8 @@ export class RekapkuDatabase extends Dexie {
   periodLocks!: Table<PeriodLock, string>;
   analysisRuns!: Table<StoredAnalysisRun, string>;
   analysisInsights!: Table<StoredAnalysisInsight, string>;
+  syncOutbox!: Table<SyncOutboxItem, string>;
+  syncConflicts!: Table<SyncConflict, string>;
 
   constructor() {
     super("rekapku-local");
@@ -62,6 +65,24 @@ export class RekapkuDatabase extends Dexie {
       periodLocks: "&id, periodStart, periodEnd, lockedAt",
       analysisRuns: "&id, periodStart, periodEnd, createdAt, datasetHash, status",
       analysisInsights: "&id, runId, type, severity, createdAt, feedback"
+    });
+    this.version(5).stores({
+      businessUnits: "&id, &normalizedName, name, isActive, updatedAt",
+      appSettings: "&key, updatedAt",
+      whatsappImports: "&id, &sourceHash, status, createdAt",
+      sourceMessages: "&id, importId, [importId+position], hash",
+      importItems: "&id, importId, sourceMessageId, reportDate, unitId, reviewStatus, duplicateOf, [reportDate+unitId]",
+      transactions: "&id, importItemId, sourceMessageId, businessUnitId, reportDate, status, deletedAt, [reportDate+businessUnitId], [status+deletedAt]",
+      auditLogs: "&id, entityType, entityId, action, createdAt, [entityType+entityId]",
+      periodLocks: "&id, periodStart, periodEnd, lockedAt",
+      analysisRuns: "&id, periodStart, periodEnd, createdAt, datasetHash, status",
+      analysisInsights: "&id, runId, type, severity, createdAt, feedback",
+      syncOutbox: "&id, entityType, entityId, status, createdAt, [entityType+entityId], [status+createdAt]",
+      syncConflicts: "&id, entityType, entityId, status, detectedAt, [entityType+entityId], [status+detectedAt]"
+    }).upgrade(async (tx) => {
+      await tx.table("transactions").toCollection().modify((record: Record<string, unknown>) => {
+        record.syncBaseVersion = record.syncBaseVersion ?? 0;
+      });
     });
   }
 }

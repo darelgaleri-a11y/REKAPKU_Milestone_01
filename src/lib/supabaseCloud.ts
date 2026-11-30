@@ -27,14 +27,41 @@ export type CloudAIResponse = {
 const url = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 let client: SupabaseClient | null = null;
+const memorySession = new Map<string, string>();
+const memoryStorage = {
+  getItem: (key: string) => memorySession.get(key) ?? null,
+  setItem: (key: string, value: string) => { memorySession.set(key, value); },
+  removeItem: (key: string) => { memorySession.delete(key); }
+};
+
+function getSessionStorage(): Storage {
+  try {
+    const storage = window.sessionStorage;
+    const probe = "__rekapku_session_probe__";
+    storage.setItem(probe, "1");
+    storage.removeItem(probe);
+    return storage;
+  } catch {
+    // Private browsing or strict storage settings: retain auth only in memory.
+    return memoryStorage as Storage;
+  }
+}
 
 function getClient(): SupabaseClient {
   if (!url || !anonKey) throw new Error("Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.");
   if (!client) client = createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      // Session-scoped storage reduces token persistence on shared/public devices.
+      storage: getSessionStorage()
+    }
   });
   return client;
 }
+
+export function getSupabaseClient(): SupabaseClient { return getClient(); }
 
 export function isCloudConfigured(): boolean { return Boolean(url && anonKey); }
 export async function cloudSignIn(email: string, password: string): Promise<void> {

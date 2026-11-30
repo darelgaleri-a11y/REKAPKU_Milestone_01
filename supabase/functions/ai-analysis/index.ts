@@ -3,13 +3,36 @@ import { z } from "npm:zod@3.24.2";
 
 const PROMPT_VERSION = "rekapku-ai-explainer-v1.0.0";
 const POLICY_VERSION = "2026-11-v1";
-const appOrigin = Deno.env.get("APP_ORIGIN") ?? "http://localhost:5173";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": appOrigin,
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin"
+const configuredOrigins = (Deno.env.get("APP_ORIGIN") ?? "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean)
+  .flatMap((value) => {
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") return [];
+      return [parsed.origin];
+    } catch {
+      return [];
+    }
+  });
+const allowedOrigins = new Set(configuredOrigins);
+const baseResponseHeaders = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer"
 };
+function corsHeadersFor(origin: string | null) {
+  return {
+    ...baseResponseHeaders,
+    ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin"
+  };
+}
 const metricSchema = z.object({
   filters: z.object({ start_date: z.string().date(), end_date: z.string().date(), unit_filter: z.enum(["all","selected"]) }).strict(),
   comparison: z.object({
@@ -55,8 +78,56 @@ const responseSchema = z.object({
   insights: z.array(insightSchema).min(1).max(8)
 }).strict();
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+function json(body: unknown, status = 200, origin: string | null = null) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeadersFor(origin) });
+}
+async function readRequestBodyLimited(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { throw new Error("Body harus menggunakan encoding UTF-8 yang valid."); }
+}
+async function readResponseTextLimited(response: Response, maxBytes: number): Promise<string | null> {
+  const length = Number(response.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(length) && length > maxBytes) return null;
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 function containsNumericClaim(value: unknown): boolean {
   if (typeof value === "string") return /\d|Rp\s?\d|%/.test(value);
@@ -65,57 +136,72 @@ function containsNumericClaim(value: unknown): boolean {
   return false;
 }
 function safeModelText(text: string): string {
-  return text.replace(/<[^>]*>/g, "").trim();
+  return text.replace(/<[^>]*>/g, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim();
 }
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
-  if (origin && origin !== appOrigin) return json({ error: "Origin tidak diizinkan." }, 403);
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
+  const respond = (body: unknown, status = 200) => json(body, status, origin);
+  if (origin && !allowedOrigins.has(origin)) {
+    return new Response(JSON.stringify({ error: "Origin tidak diizinkan." }), {
+      status: 403, headers: baseResponseHeaders
+    });
+  }
+  if (allowedOrigins.size === 0) return respond({ error: "APP_ORIGIN belum dikonfigurasi pada Edge Function." }, 503);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(origin) });
+  if (req.method !== "POST") return respond({ error: "Method tidak diizinkan." }, 405);
+  if (req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return respond({ error: "Content-Type harus application/json." }, 415);
+  }
   const authorization = req.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return json({ error: "Autentikasi diperlukan." }, 401);
+  if (!authorization?.startsWith("Bearer ")) return respond({ error: "Autentikasi diperlukan." }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const providerKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL");
-  if (!supabaseUrl || !anonKey || !serviceKey || !providerKey || !model) return json({ error: "Konfigurasi server AI belum lengkap." }, 503);
+  if (!supabaseUrl || !anonKey || !serviceKey || !providerKey || !model) return respond({ error: "Konfigurasi server AI belum lengkap." }, 503);
 
   const authClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
   const { data: userData, error: authError } = await authClient.auth.getUser();
-  if (authError || !userData.user) return json({ error: "Sesi tidak valid atau telah berakhir." }, 401);
+  if (authError || !userData.user) return respond({ error: "Sesi tidak valid atau telah berakhir." }, 401);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
   const { data: profile, error: profileError } = await admin.from("profiles")
     .select("id,organization_id,role,is_active").eq("id", userData.user.id).maybeSingle();
-  if (profileError || !profile || !profile.is_active) return json({ error: "Profil organisasi aktif tidak ditemukan." }, 403);
-  if (!["owner", "admin", "reviewer", "viewer"].includes(profile.role)) return json({ error: "Role akun tidak memiliki akses analisis laporan." }, 403);
+  if (profileError || !profile || !profile.is_active) return respond({ error: "Profil organisasi aktif tidak ditemukan." }, 403);
+  if (!["owner", "admin", "reviewer", "viewer"].includes(profile.role)) return respond({ error: "Role akun tidak memiliki akses analisis laporan." }, 403);
 
   const { data: consent, error: consentError } = await admin.from("cloud_ai_consents")
     .select("enabled,policy_version,scopes,revoked_at").eq("organization_id", profile.organization_id).maybeSingle();
   if (consentError || !consent?.enabled || consent.revoked_at || consent.policy_version !== POLICY_VERSION ||
       !Array.isArray(consent.scopes) || !consent.scopes.includes("aggregated_financial_metrics") ||
       !consent.scopes.includes("qualitative_ai_explanation")) {
-    return json({ error: "Persetujuan Cloud AI organisasi tidak aktif atau versinya sudah berubah." }, 403);
+    return respond({ error: "Persetujuan Cloud AI organisasi tidak aktif atau versinya sudah berubah." }, 403);
   }
 
-  const declaredLength = Number(req.headers.get("Content-Length") ?? "0");
-  if (declaredLength > 65536) return json({ error: "Payload terlalu besar. Batas maksimum 64 KB." }, 413);
+  const contentLengthHeader = req.headers.get("Content-Length");
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader);
+    if (!Number.isSafeInteger(declaredLength) || declaredLength < 0) {
+      return respond({ error: "Content-Length tidak valid." }, 400);
+    }
+    if (declaredLength > 65536) return respond({ error: "Payload terlalu besar. Batas maksimum 64 KB." }, 413);
+  }
   let raw: unknown;
   try {
-    const bodyText = await req.text();
-    if (bodyText.length > 65536) return json({ error: "Payload terlalu besar. Batas maksimum 64 KB." }, 413);
+    const bodyText = await readRequestBodyLimited(req, 65536);
+    if (bodyText === null) return respond({ error: "Payload terlalu besar. Batas maksimum 64 KB." }, 413);
     raw = JSON.parse(bodyText);
-  } catch { return json({ error: "Body JSON tidak valid." }, 400); }
+  } catch { return respond({ error: "Body JSON tidak valid atau encoding tidak valid." }, 400); }
   const parsedRequest = requestSchema.safeParse(raw);
-  if (!parsedRequest.success) return json({ error: "Payload analisis tidak sesuai schema yang diizinkan." }, 400);
+  if (!parsedRequest.success) return respond({ error: "Payload analisis tidak sesuai schema yang diizinkan." }, 400);
   const metrics = parsedRequest.data.metrics;
   if (metrics.filters.end_date < metrics.filters.start_date ||
       metrics.comparison.end_date < metrics.comparison.start_date ||
       metrics.daily.some((row, index, rows) => index > 0 && row.date <= rows[index - 1].date)) {
-    return json({ error: "Rentang tanggal atau urutan data tidak valid." }, 400);
+    return respond({ error: "Rentang tanggal atau urutan data tidak valid." }, 400);
   }
   const sumDailyIncome = metrics.daily.reduce((sum, row) => sum + row.income, 0);
   const sumDailyExpense = metrics.daily.reduce((sum, row) => sum + row.expense, 0);
@@ -141,7 +227,7 @@ Deno.serve(async (req) => {
       sumUnitCount !== metrics.totals.transaction_count ||
       (metrics.totals.income > 0 && Math.abs(contributionSum - 100) > 1) ||
       metrics.daily.some((row) => row.date < metrics.filters.start_date || row.date > metrics.filters.end_date)) {
-    return json({ error: "Snapshot metrik tidak konsisten." }, 422);
+    return respond({ error: "Snapshot metrik tidak konsisten." }, 422);
   }
 
   const { error: reserveError } = await admin.rpc("reserve_cloud_ai_usage", {
@@ -149,8 +235,8 @@ Deno.serve(async (req) => {
     p_model_name: model, p_prompt_version: PROMPT_VERSION, p_dataset_hash: metrics.dataset_hash
   });
   if (reserveError) {
-    if (reserveError.message.includes("CLOUD_AI_DAILY_LIMIT")) return json({ error: "Batas penggunaan Cloud AI tercapai: 20 permintaan per pengguna dalam 24 jam." }, 429);
-    return json({ error: "Batas penggunaan AI tidak dapat diverifikasi." }, 503);
+    if (reserveError.message.includes("CLOUD_AI_DAILY_LIMIT")) return respond({ error: "Batas penggunaan Cloud AI tercapai: 20 permintaan per pengguna dalam 24 jam." }, 429);
+    return respond({ error: "Batas penggunaan AI tidak dapat diverifikasi." }, 503);
   }
 
   const systemPrompt = [
@@ -205,19 +291,24 @@ Deno.serve(async (req) => {
         messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }]
       })
     });
-  } catch { return json({ error: "Penyedia AI tidak dapat dihubungi atau melewati batas waktu. Analisis lokal tetap tersedia." }, 502); }
+  } catch { return respond({ error: "Penyedia AI tidak dapat dihubungi atau melewati batas waktu. Analisis lokal tetap tersedia." }, 502); }
   finally { clearTimeout(providerTimeout); }
   if (!providerResponse.ok) {
     const status = providerResponse.status === 429 ? 429 : 502;
-    return json({ error: status === 429 ? "Kuota penyedia AI sedang penuh." : "Penyedia AI gagal memproses analisis." }, status);
+    return respond({ error: status === 429 ? "Kuota penyedia AI sedang penuh." : "Penyedia AI gagal memproses analisis." }, status);
   }
-  const providerBody = await providerResponse.json().catch(() => null);
-  const content = providerBody?.choices?.[0]?.message?.content;
-  if (typeof content !== "string") return json({ error: "Respons penyedia AI kosong atau tidak valid." }, 502);
+  let providerText: string | null;
+  try { providerText = await readResponseTextLimited(providerResponse, 128 * 1024); }
+  catch { providerText = null; }
+  if (providerText === null) return respond({ error: "Respons penyedia AI melewati batas ukuran atau encoding tidak valid." }, 502);
+  let providerBody: unknown;
+  try { providerBody = JSON.parse(providerText); } catch { providerBody = null; }
+  const content = (providerBody as { choices?: Array<{ message?: { content?: unknown } }> } | null)?.choices?.[0]?.message?.content;
+  if (typeof content !== "string") return respond({ error: "Respons penyedia AI kosong atau tidak valid." }, 502);
   let candidate: unknown;
-  try { candidate = JSON.parse(content); } catch { return json({ error: "Respons AI bukan JSON yang valid." }, 502); }
+  try { candidate = JSON.parse(content); } catch { return respond({ error: "Respons AI bukan JSON yang valid." }, 502); }
   const parsedOutput = responseSchema.safeParse(candidate);
-  if (!parsedOutput.success || containsNumericClaim(candidate)) return json({ error: "Respons AI ditolak karena schema tidak valid atau memuat klaim angka." }, 502);
+  if (!parsedOutput.success || containsNumericClaim(candidate)) return respond({ error: "Respons AI ditolak karena schema tidak valid atau memuat klaim angka." }, 502);
   const clean = {
     summary: safeModelText(parsedOutput.data.summary),
     insights: parsedOutput.data.insights.map((item) => ({
@@ -236,7 +327,7 @@ Deno.serve(async (req) => {
     dataset_hash: metrics.dataset_hash, status: "completed",
     metrics_snapshot: metrics, consent_record: { policy_version: POLICY_VERSION, scopes: consent.scopes }
   }).select("id").single();
-  if (runError || !run) return json({ error: "Hasil AI tidak dapat disimpan ke riwayat server." }, 500);
+  if (runError || !run) return respond({ error: "Hasil AI tidak dapat disimpan ke riwayat server." }, 500);
 
   const insightRows = clean.insights.map((item) => ({
     organization_id: profile.organization_id, analysis_run_id: run.id,
@@ -249,9 +340,9 @@ Deno.serve(async (req) => {
     .insert(insightRows).select("id");
   if (insightError || !savedInsights) {
     await admin.from("analysis_runs").delete().eq("id", run.id);
-    return json({ error: "Insight tidak dapat disimpan ke riwayat server." }, 500);
+    return respond({ error: "Insight tidak dapat disimpan ke riwayat server." }, 500);
   }
-  return json({
+  return respond({
     cloud_run_id: run.id, model_name: model, prompt_version: PROMPT_VERSION,
     summary: clean.summary,
     insights: clean.insights.map((item, index) => ({ ...item, id: savedInsights[index]?.id ?? item.id }))
