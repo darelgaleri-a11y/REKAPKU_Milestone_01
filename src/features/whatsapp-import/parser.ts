@@ -1,7 +1,7 @@
 import type { BusinessUnit } from "../../types";
 import type { ParsedPreview, ReportStatus } from "../../types/import";
 
-export const PARSER_VERSION = "0.3.0";
+export const PARSER_VERSION = "0.4.0";
 
 type ParsedMessage = {
   timestamp: string | null;

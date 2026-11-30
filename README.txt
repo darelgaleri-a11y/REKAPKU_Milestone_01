@@ -1,29 +1,47 @@
-REKAPKU M07 - Fix sourceHash unique index
-=========================================
+REKAPKU M07 - WhatsApp Parser v0.4.0
+=====================================
 
-File pengganti:
-src/features/whatsapp-import/importRepository.ts
+Penyebab hasil seperti screenshot:
+Parser lama sudah pernah menyimpan sesi impor untuk teks laporan tersebut.
+Ketika teks yang sama diimpor lagi, sistem membuka sesi lama berdasarkan
+sourceHash. Akibatnya hasil parsing lama tetap terlihat walaupun parser baru
+sudah memiliki dukungan format "List UANG MASUK".
 
-Penyebab:
-- sourceHash adalah unique index di IndexedDB.
-- Kode sebelumnya menemukan impor yang sama, tetapi tetap mencoba insert
-  record baru dengan sourceHash yang sama.
-- IndexedDB menolak insert tersebut dengan ConstraintError.
+Isi ZIP:
+- apply-parser-v04.mjs
 
-Perbaikan:
-- Jika konten sama sudah pernah diimpor, buka kembali sesi lama beserta
-  source messages dan import items-nya.
-- Tidak membuat record duplikat.
-- Menangani dua impor identik yang masuk hampir bersamaan.
-- Tidak mengubah schema IndexedDB atau menghapus unique index.
+Skrip mengubah dua baris pada dua file:
+1. src/features/whatsapp-import/parser.ts
+   PARSER_VERSION dinaikkan dari 0.3.0 ke 0.4.0.
+2. src/features/whatsapp-import/importRepository.ts
+   sourceHash kini memasukkan PARSER_VERSION.
 
-Cara memasang:
+Dampak:
+- Impor lama versi 0.3.0 tidak akan dibuka kembali oleh parser 0.4.0.
+- Saat laporan ditempel dan diproses ulang, aplikasi membuat sesi impor
+  baru dan menjalankan parser format "List UANG MASUK".
+- Impor identik pada parser versi 0.4.0 berikutnya tetap terdeteksi sebagai
+  duplikat, sehingga tidak membuat sesi berulang.
+- Sesi lama tidak dihapus dan transaksi yang sudah tersimpan tidak diubah.
+- Tidak mengubah desain UI atau schema IndexedDB.
+
+Cara menerapkan:
 1. Ekstrak ZIP.
-2. Salin folder src/ ke root repository, timpa file yang sama.
-3. Jalankan npm test.
-4. Jalankan npm run build.
-5. Jika keduanya lolos, commit dan deploy ulang.
+2. Salin apply-parser-v04.mjs ke root repository (folder yang berisi package.json).
+3. Jalankan: node apply-parser-v04.mjs
+4. Jalankan: npm test
+5. Jalankan: npm run build
+6. Jika lolos, commit dan deploy ulang ke Vercel.
 
-Data IndexedDB lama tidak perlu dihapus.
-Impor identik akan membuka sesi lama, bukan membuat sesi baru.
-Build belum dijalankan di lingkungan proyek pengguna.
+Setelah deployment:
+- Buka REKAPKU.
+- Buat impor baru dengan menempel ulang seluruh teks "List UANG MASUK".
+- Jangan membuka sesi impor lama dari riwayat.
+- Pastikan preview menampilkan 12 bagian unit dengan tanggal 30/11/2026.
+- Periksa nominal dan rekomendasi unit baru sebelum menyetujui transaksi.
+
+Catatan:
+Perbaikan ini mengatasi penggunaan ulang sesi parser lama. Parser v0.3.0 yang
+sudah ada di repository menangani struktur 12 bagian, subtotal rincian, dan
+rekomendasi unit yang belum terdaftar. Build dan UAT tetap harus dijalankan
+di proyek sebelum deploy.

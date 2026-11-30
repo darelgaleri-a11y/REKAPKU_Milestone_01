@@ -25,7 +25,8 @@ async function loadExistingImport(existing: WhatsAppImport, warning: string) {
 
 export async function createWhatsAppImport(rawText: string, sourceName: string, units: BusinessUnit[]) {
   const normalizedText = rawText.trim().replace(/\r\n?/g, "\n");
-  const sourceHash = stableHash(normalizedText);
+  // Include parser version so old sessions are not reused after parser upgrades.
+  const sourceHash = stableHash(`${PARSER_VERSION}\n${normalizedText}`);
 
   // sourceHash is a unique IndexedDB index. Reopen the old session for identical content.
   const existing = await db.whatsappImports.where("sourceHash").equals(sourceHash).first();
