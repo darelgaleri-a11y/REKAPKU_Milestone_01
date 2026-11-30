@@ -16,9 +16,9 @@ export type AnalysisInsight = {
 };
 export type AnalysisRun = {
   id: string; periodStart: string; periodEnd: string; comparisonStart: string; comparisonEnd: string;
-  unitId: string | null; engineType: "local_rules"; datasetHash: string; status: "completed" | "insufficient_data";
+  unitId: string | null; engineType: "local_rules" | "cloud_llm"; modelName?: string; promptVersion?: string; cloudRunId?: string; datasetHash: string; status: "completed" | "insufficient_data";
   metricsSnapshot: AnalysisMetrics; summary: string; createdAt: string;
 };
 
-export type StoredAnalysisRun = AnalysisRun & { feedback?: "helpful" | "not_accurate" | null };
-export type StoredAnalysisInsight = AnalysisInsight & { runId: string; feedback?: "helpful" | "not_accurate" | null; createdAt: string };
+export type StoredAnalysisRun = AnalysisRun & { cloudSummary?: string; feedback?: "helpful" | "not_accurate" | null };
+export type StoredAnalysisInsight = AnalysisInsight & { runId: string; origin?: "local" | "cloud"; cloudInsightId?: string; feedback?: "helpful" | "not_accurate" | null; createdAt: string };

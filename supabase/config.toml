@@ -1,0 +1,4 @@
+# Supabase CLI project configuration.
+# Link this project with `supabase link --project-ref <project-ref>` before deploy.
+[functions.ai-analysis]
+verify_jwt = true

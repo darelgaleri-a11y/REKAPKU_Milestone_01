@@ -1,8 +1,8 @@
 {
   "project": "REKAPKU",
-  "version": "0.5.0",
-  "milestone": "05-local-analytics-ai-analysis",
-  "status": "m05-implemented-local-analytics-runtime-build-pending",
+  "version": "0.6.0",
+  "milestone": "06-optional-cloud-ai-gateway",
+  "status": "m06-implemented-edge-function-deployment-and-runtime-verification-pending",
   "platform": "PWA",
   "architecture": "offline-first",
   "frontend": "React + TypeScript + Vite",
@@ -25,12 +25,22 @@
     "Offline template insight builder with evidence, confidence, limitations and recommendations",
     "AI Analysis page with period/unit filters, evidence drill-down, quality indicators, feedback and local analysis history",
     "Dexie schema v4 for analysis runs and insight history",
-    "Short-window moving-average comparison across active transaction days"
+    "Short-window moving-average comparison across active transaction days",
+    "Optional Supabase Auth session for Cloud AI",
+    "Organization-level owner/admin consent with explicit data disclosure and revocation",
+    "Client-side aggregate minimizer with neutral unit labels",
+    "Supabase Edge Function AI Gateway with server-side auth, consent and profile checks",
+    "Strict request schema, snapshot consistency checks and qualitative-only AI output validation",
+    "Provider API key stored only in Edge Function secrets",
+    "Server-side analysis run and insight history with model/prompt/dataset metadata",
+    "Per-user rolling 24-hour Cloud AI usage limit",
+    "Restricted server feedback RPC for cloud insights"
   ],
   "not_yet_implemented": [
-    "Optional cloud AI gateway and consent (M06)",
-    "Supabase Auth, PostgreSQL RLS, cloud sync and multiuser (M06)",
-    "Production hardening, UAT and release verification (M07)"
+    "Supabase PostgreSQL ledger sync and idempotent outbox",
+    "Multi-device conflict queue and resolution",
+    "User invitation/provisioning and full role management UI",
+    "Production staging deployment and end-to-end Cloud AI verification"
   ],
   "milestones": {
     "M01": "foundation-and-local-database",
@@ -38,7 +48,7 @@
     "M03": "transaction-management-audit-trail",
     "M04": "dashboard-reporting-xlsx-backup-restore",
     "M05": "local-analytics-and-ai-analysis",
-    "M06": "optional-cloud-ai-and-sync",
+    "M06": "optional-cloud-ai-auth-foundation",
     "M07": "hardening-uat-release"
   },
   "implemented_features": [
@@ -54,16 +64,23 @@
     "correction workflow with before/after audit",
     "soft delete and restore",
     "void status",
-    "period locking"
+    "period locking",
+    "optional Cloud AI login through Supabase Auth",
+    "explicit owner/admin organization consent and revocation",
+    "aggregate-only data minimization and neutral unit labels",
+    "server-side AI gateway schema validation and usage guard"
   ],
   "limitations": [
     "Parser requires validation against sanitized real WhatsApp samples",
-    "Local actor remains a fixed admin placeholder; authentication and roles are not implemented",
     "Runtime React/Vite build and Vitest suite were not executable in the current environment because dependencies could not be installed",
-    "Backup restore accepts only current local schema version 3",
     "Coverage counts only explicit report markers imported from WhatsApp; it does not infer missed reports from calendar gaps",
     "Forecasting is not enabled because the M05 local engine does not yet have sufficient historical validation",
     "No LLM/cloud AI is called in M05; all insight text is generated locally from deterministic metrics",
-    "Full React/Vite build and Vitest suite must be run in an environment with dependencies installed"
+    "Full React/Vite build and Vitest suite must be run in an environment with dependencies installed",
+    "Cloud AI gateway requires Supabase migrations, active auth users/profiles, Edge Function deployment and provider secrets",
+    "Cloud payload is validated for schema and aggregate consistency but not reconciled against a server-authoritative ledger until cloud sync milestone",
+    "AI output is qualitative only; numeric claims are rejected so displayed figures remain local-engine evidence",
+    "Cloud Auth in M06 is scoped to optional AI login and does not replace the local admin identity or provide full user/role management.",
+    "Ledger cloud sync, idempotent outbox, and multi-device conflict resolution remain pending; M06 implements the Cloud AI/Auth foundation only."
   ]
 }

@@ -498,3 +498,30 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 @media(max-width:950px){.ai-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.ai-insights-list{grid-template-columns:1fr;}}
 @media(max-width:700px){.ai-analysis-grid{grid-template-columns:1fr;}.ai-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.ai-filter-grid{grid-template-columns:1fr 1fr;}.ai-run-wrap{grid-column:1/-1}.ai-run-wrap .button{width:100%}.ai-coverage-stats{font-size:8px}.ai-comparison-values b{font-size:14px}}
 @media(max-width:420px){.ai-filter-grid{grid-template-columns:1fr}.ai-run-wrap{grid-column:auto}.ai-result-meta{font-size:9px}.ai-feedback span{width:100%}}
+
+
+/* M06 — Optional Cloud AI consent and gateway */
+.cloud-ai-panel { margin-bottom:14px; }
+.cloud-ai-panel .panel-heading h2 { display:flex; align-items:center; gap:8px; }
+.cloud-config-warning,.cloud-consent-box { display:grid; gap:8px; padding:13px; margin-top:13px; border:1px solid #e5eaf2; border-radius:10px; background:#f8fafc; color:#53667c; font-size:10px; line-height:1.6; }
+.cloud-config-warning b,.cloud-consent-box b { color:#30465e; }
+.cloud-login-grid { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-top:14px; }
+.cloud-login-grid .field { margin:0; }.cloud-login-grid input { width:100%; height:36px; padding:0 10px; border:1px solid #dfe6ef; border-radius:8px; font-size:10px; }
+.cloud-login-action { padding-bottom:1px; }
+.cloud-session-row,.cloud-consent-active { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; margin-top:8px; }
+.cloud-session-row b,.cloud-session-row small,.cloud-consent-active b,.cloud-consent-active small { display:block; }.cloud-session-row b,.cloud-consent-active b { color:#354c65; font-size:10px; }.cloud-session-row small,.cloud-consent-active small { margin-top:3px; color:#8996a7; font-size:9px; }
+.cloud-consent-check { display:flex; align-items:flex-start; gap:8px; color:#53667c; font-size:10px; line-height:1.55; }.cloud-consent-check input { margin-top:2px; }
+.cloud-consent-box p { margin:0; }.cloud-consent-box .button { justify-self:start; margin-top:3px; }
+.cloud-muted,.cloud-security-note { display:block; margin-top:10px; color:#8190a2; font-size:9px; line-height:1.6; }
+.cloud-security-note { padding-top:10px; border-top:1px solid #edf1f5; }
+.cloud-run-actions { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.cloud-summary-panel { margin-bottom:14px; }.cloud-summary-panel > p { color:#40566e; font-size:11px; line-height:1.7; }.cloud-summary-panel > small { color:#8996a7; font-size:9px; }
+.ai-insight-card:has(.ai-feedback button.selected) { border-color:#d9e5f7; }
+.button.danger-outline { color:#b94c4c; border:1px solid #efcece; background:white; }
+@media(max-width:760px) {
+  .cloud-login-grid { grid-template-columns:1fr; }
+  .cloud-login-action { padding:0; }
+  .cloud-login-action .button { width:100%; }
+  .cloud-consent-active,.cloud-session-row { align-items:flex-start; flex-direction:column; }
+  .cloud-run-actions { justify-content:flex-start; }
+}

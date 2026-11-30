@@ -274,7 +274,7 @@ export default function App() {
           {page === "ai" ? <AIAnalysisPage /> : null}
           {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" && page !== "ai" ? <PlaceholderPage page={page} /> : null}
         </div>
-        <footer className="app-footer"><span>REKAPKU v0.5.0 · Milestone 05</span><span>Offline-first finance workspace</span></footer>
+        <footer className="app-footer"><span>REKAPKU v0.6.0 · Milestone 06</span><span>Offline-first finance workspace</span></footer>
       </main>
     </div>
   );
