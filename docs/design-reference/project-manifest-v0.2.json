@@ -1,0 +1,25 @@
+{
+  "project": "REKAPKU",
+  "version": "0.2",
+  "status": "design-baseline-updated",
+  "platform": "PWA",
+  "architecture": "offline-first",
+  "local_database": "IndexedDB via Dexie.js",
+  "cloud_database": "Supabase PostgreSQL",
+  "frontend": "React + TypeScript + Vite",
+  "ai_analysis": {
+    "offline": "deterministic local analytics and template insight builder",
+    "online": "optional LLM explanation through backend gateway",
+    "raw_whatsapp_sent_to_ai": false,
+    "ledger_mutation_by_ai": false
+  },
+  "exports": [
+    "XLSX",
+    "JSON backup"
+  ],
+  "new_files": [
+    "docs/09_AI_REVENUE_ANALYSIS.md",
+    "database/migrations/002_ai_analysis.sql",
+    "diagrams/ai-analysis.mmd"
+  ]
+}

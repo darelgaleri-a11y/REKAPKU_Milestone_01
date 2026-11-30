@@ -1,0 +1,42 @@
+{
+  "project": "REKAPKU",
+  "version": "0.2.0",
+  "milestone": "01-foundation",
+  "status": "m02-whatsapp-import-implemented",
+  "platform": "PWA",
+  "architecture": "offline-first",
+  "frontend": "React + TypeScript + Vite",
+  "local_database": "IndexedDB via Dexie.js (schema v2)",
+  "implemented": [
+    "professional dashboard shell",
+    "PWA manifest and service worker configuration",
+    "local database initialization",
+    "business unit CRUD and archive",
+    "unit alias management",
+    "online/offline and database status indicators"
+  ],
+  "not_yet_implemented": [
+    "WhatsApp parser",
+    "transactions ledger",
+    "XLSX export",
+    "AI revenue analysis",
+    "Supabase authentication and sync"
+  ],
+  "milestones": {
+    "M01": "foundation",
+    "M02": "whatsapp-import-engine"
+  },
+  "implemented_features": [
+    "paste WhatsApp",
+    "TXT upload",
+    "offline rule-based parser",
+    "source message evidence",
+    "preview and manual correction",
+    "duplicate/conflict hints",
+    "approve/reject workflow"
+  ],
+  "limitations": [
+    "Parser requires validation against sanitized real WhatsApp samples",
+    "No XLSX, analytics, cloud sync, or AI in M02"
+  ]
+}
