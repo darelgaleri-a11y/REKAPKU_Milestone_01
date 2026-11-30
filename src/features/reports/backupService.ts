@@ -116,9 +116,10 @@ export function getBackupCounts(payload: BackupPayload): BackupCounts {
   return Object.fromEntries(TABLES.map((name) => [name, payload.data[name].length])) as BackupCounts;
 }
 export async function createBackupPayload(): Promise<BackupPayload> {
-  const data = await db.transaction("r",
+  const data = await db.transaction("r", [
     db.businessUnits, db.appSettings, db.whatsappImports, db.sourceMessages,
     db.importItems, db.transactions, db.auditLogs, db.periodLocks, db.analysisRuns, db.analysisInsights,
+  ],
     async () => {
       const values = await Promise.all(TABLES.map((name) => db.table(name).toArray()));
       const settings = (values[TABLES.indexOf("appSettings")] as Array<Record<string, unknown>>)
@@ -166,10 +167,11 @@ export async function parseBackupText(text: string): Promise<BackupPayload> {
 export async function restoreBackupPayload(payload: BackupPayload): Promise<void> {
   // Validate again at the write boundary. The restore replaces all local records atomically.
   const checked = await parseBackupText(JSON.stringify(payload));
-  await db.transaction("rw",
+  await db.transaction("rw", [
     db.businessUnits, db.appSettings, db.whatsappImports, db.sourceMessages,
     db.importItems, db.transactions, db.auditLogs, db.periodLocks, db.analysisRuns, db.analysisInsights,
     db.syncOutbox, db.syncConflicts,
+  ],
     async () => {
       for (const name of TABLES) await db.table(name).clear();
       await db.syncOutbox.clear();
@@ -196,21 +198,21 @@ type EncryptedBackupEnvelope = {
   ciphertext: string;
 };
 
-function toBase64(bytes: Uint8Array): string {
+function toBase64(bytes: Uint8Array<ArrayBuffer>): string {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   }
   return btoa(binary);
 }
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
     throw new Error("Format data terenkripsi tidak valid.");
   }
   const binary = atob(value);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
-async function deriveBackupKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+async function deriveBackupKey(password: string, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   if (!globalThis.crypto?.subtle) throw new Error("Browser tidak mendukung enkripsi backup.");
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
