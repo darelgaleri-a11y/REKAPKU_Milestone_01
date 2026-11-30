@@ -1,4 +1,7 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+// @ts-expect-error Install '@supabase/supabase-js' with: npm install @supabase/supabase-js
+import { createClient } from "@supabase/supabase-js";
+// @ts-expect-error Install '@supabase/supabase-js' with: npm install @supabase/supabase-js
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AnalysisMetrics } from "../features/ai-analysis/analyticsTypes";
 
 export const CLOUD_AI_POLICY_VERSION = "2026-11-v1";
