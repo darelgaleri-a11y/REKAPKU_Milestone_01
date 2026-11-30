@@ -1,7 +1,7 @@
 import type { BusinessUnit } from "../../types";
 import type { ParsedPreview, ReportStatus } from "../../types/import";
 
-export const PARSER_VERSION = "0.2.0";
+export const PARSER_VERSION = "0.3.0";
 
 type ParsedMessage = {
   timestamp: string | null;
@@ -9,6 +9,12 @@ type ParsedMessage = {
   text: string;
   lineStart: number;
   lineEnd: number;
+};
+
+const MONTHS: Record<string, number> = {
+  januari: 1, februari: 2, maret: 3, april: 4, mei: 5,
+  juni: 6, juli: 7, agustus: 8, september: 9, oktober: 10,
+  november: 11, desember: 12
 };
 
 function normalize(value: string): string {
@@ -27,10 +33,22 @@ function parseDateToken(value: string): string | null {
   return `${year.toString().padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+function parseIndonesianDate(value: string): string | null {
+  const match = normalize(value).match(/\b(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+(\d{4})\b/);
+  if (!match) return null;
+  const day = Number(match[1]), month = MONTHS[match[2]], year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCDate() !== day || date.getUTCMonth() !== month - 1) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function detectReportDate(text: string, timestamp: string | null): string | null {
+  return parseDateToken(text) || parseIndonesianDate(text) || (timestamp ? timestamp.slice(0, 10) : null);
+}
+
 function splitMessages(raw: string): ParsedMessage[] {
   const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const messages: ParsedMessage[] = [];
-  // WhatsApp exports commonly use [dd/mm/yyyy, hh:mm] Name: text or dd/mm/yyyy, hh:mm - Name: text.
   const header = /^(?:\[)?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}),?\s+(\d{1,2}:\d{2})(?:\])?\s*(?:-\s*|:\s*)(.*?)(?::\s*|$)(.*)$/;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -39,12 +57,10 @@ function splitMessages(raw: string): ParsedMessage[] {
       const previous = messages[messages.length - 1];
       if (previous) previous.lineEnd = i;
       const date = parseDateToken(match[1]);
-      const sender = match[3]?.trim() || null;
-      const body = [match[4] || ""].join("").trim();
       messages.push({
         timestamp: date ? `${date}T${match[2]}:00` : null,
-        sender,
-        text: body,
+        sender: match[3]?.trim() || null,
+        text: (match[4] || "").trim(),
         lineStart: i + 1,
         lineEnd: i + 1
       });
@@ -58,18 +74,39 @@ function splitMessages(raw: string): ParsedMessage[] {
   return messages.filter((m) => m.text.trim());
 }
 
-function amountFromLine(text: string): number | null {
-  const cleaned = text.replace(/rp\.?/gi, " ").replace(/\b(rupiah)\b/gi, " ");
-  const matches = [...cleaned.matchAll(/(?:^|[^\w])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:,00)?(?=$|[^\w])/g)];
-  const values = matches.map((m) => {
-    const token = m[1];
-    // Indonesian currency notation uses dots or commas as thousands separators.
-    const digits = token.replace(/[.,]/g, "");
-    const value = Number(digits);
-    return Number.isSafeInteger(value) ? value : NaN;
-  }).filter((v) => Number.isFinite(v) && v > 0);
+type AmountResult = { amount: number; warning?: string };
+
+function parseAmountToken(value: string): AmountResult | null {
+  const token = value.replace(/rp\.?/gi, "").replace(/\b(rupiah)\b/gi, "").replace(/\s/g, "").trim();
+  if (!token) return null;
+
+  // Common typo in manually typed Indonesian reports: 320.00 is treated as 320.000.
+  // This is flagged for mandatory human review rather than silently trusted.
+  if (/^\d{1,3}[.,]00$/.test(token)) {
+    const amount = Number(token.slice(0, -3)) * 1000;
+    return Number.isSafeInteger(amount) && amount > 0
+      ? { amount, warning: `Format nominal "${value}" tidak baku; dibaca sebagai Rp${amount.toLocaleString("id-ID")}. Periksa sebelum menyetujui.` }
+      : null;
+  }
+
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(token)) {
+    const amount = Number(token.replace(/[.,]/g, ""));
+    return Number.isSafeInteger(amount) && amount > 0 ? { amount } : null;
+  }
+  if (/^\d+$/.test(token)) {
+    const amount = Number(token);
+    return Number.isSafeInteger(amount) && amount > 0 ? { amount } : null;
+  }
+  return null;
+}
+
+function amountFromLine(text: string): AmountResult | null {
+  const matches = [...text.matchAll(/(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{1,3}[.,]00|\d+)(?=$|[^\d])/gi)];
+  const values = matches
+    .map((match) => parseAmountToken(match[1]))
+    .filter((value): value is AmountResult => value !== null);
   if (!values.length) return null;
-  return Math.max(...values);
+  return values[values.length - 1];
 }
 
 function detectStatus(text: string): ReportStatus | null {
@@ -77,11 +114,6 @@ function detectStatus(text: string): ReportStatus | null {
   if (/\b(libur|off|cuti)\b/.test(value)) return "holiday";
   if (/\b(tutup|closed)\b/.test(value)) return "closed";
   return null;
-}
-
-function detectReportDate(text: string, timestamp: string | null): string | null {
-  const explicit = parseDateToken(text);
-  return explicit || (timestamp ? timestamp.slice(0, 10) : null);
 }
 
 function matchUnit(text: string, units: BusinessUnit[]): { unit: BusinessUnit | null; confidence: number } {
@@ -98,14 +130,119 @@ function matchUnit(text: string, units: BusinessUnit[]): { unit: BusinessUnit | 
   return { unit: best.unit, confidence: best.alias === normalize(best.unit.name) ? 0.95 : 0.88 };
 }
 
+function matchExactUnit(name: string, units: BusinessUnit[]): { unit: BusinessUnit | null; confidence: number } {
+  const key = normalize(name);
+  const candidates = units.filter((unit) => unit.isActive && [unit.name, ...unit.aliases].some((alias) => normalize(alias) === key));
+  if (candidates.length !== 1) return { unit: null, confidence: 0 };
+  const unit = candidates[0];
+  return { unit, confidence: normalize(unit.name) === key ? 0.99 : 0.92 };
+}
+
 function hashText(value: string): string {
-  // Stable lightweight fingerprint for local duplicate hints, not a security primitive.
   let hash = 2166136261;
   for (let i = 0; i < value.length; i++) {
     hash ^= value.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+type ReportSection = { name: string; headingValue: string; lines: string[] };
+
+function parseMoneyReport(
+  rawText: string,
+  messages: ParsedPreview["messages"],
+  units: BusinessUnit[]
+): ParsedPreview | null {
+  if (!/\blist\s+uang\s+masuk\b/i.test(rawText)) return null;
+
+  const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
+  const reportDate = detectReportDate(rawText, null);
+  const sections: ReportSection[] = [];
+  let current: ReportSection | null = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^list\s+uang\s+masuk\b/i.test(line) || parseIndonesianDate(line)) continue;
+
+    const heading = line.match(/^\s*\d+\s*[.)]\s*(.+?)\s*$/);
+    if (heading) {
+      const raw = heading[1].trim();
+      const split = raw.match(/^(.+?)\s*:\s*(.*)$/);
+      current = { name: (split?.[1] || raw).trim(), headingValue: split?.[2] || "", lines: [] };
+      sections.push(current);
+      continue;
+    }
+    if (current) current.lines.push(line);
+  }
+
+  if (!sections.length) return null;
+
+  const items: ParsedPreview["items"] = [];
+  const warnings: string[] = [];
+  for (const section of sections) {
+    const unitMatch = matchExactUnit(section.name, units);
+    const allLines = [section.headingValue, ...section.lines].filter(Boolean);
+    const status = detectStatus(allLines.join(" "));
+    const detailRows = section.lines
+      .map((line) => {
+        const match = line.match(/^[-•]\s*(.+?)\s*[:=]\s*(.+)$/);
+        if (!match) return null;
+        return { label: match[1].trim(), value: match[2].trim(), parsed: amountFromLine(match[2]) };
+      })
+      .filter((row): row is { label: string; value: string; parsed: AmountResult | null } => row !== null);
+
+    const totalRow = detailRows.find((row) => /\b(total|jumlah)\b/i.test(row.label));
+    const componentRows = detailRows.filter((row) => !/\b(total|jumlah)\b/i.test(row.label) && row.parsed);
+    const headingAmount = amountFromLine(section.headingValue);
+    const totalAmount = totalRow?.parsed || headingAmount;
+    const detailAmount = componentRows.length
+      ? componentRows.reduce((sum, row) => sum + (row.parsed?.amount || 0), 0)
+      : null;
+    const amount = status ? null : (totalAmount?.amount ?? detailAmount);
+    const amountWarnings = [
+      ...(totalRow?.parsed?.warning ? [totalRow.parsed.warning] : []),
+      ...(headingAmount?.warning ? [headingAmount.warning] : []),
+      ...componentRows.flatMap((row) => row.parsed?.warning ? [row.parsed.warning] : [])
+    ];
+    const itemWarnings: string[] = [];
+    if (!reportDate) itemWarnings.push("Tanggal laporan belum dikenali.");
+    if (!unitMatch.unit) itemWarnings.push("Unit belum terdaftar. Direkomendasikan sebagai unit baru; konfirmasi sebelum dibuat.");
+    if (!status && amount === null) itemWarnings.push("Nominal belum ditemukan.");
+    if (totalAmount && detailAmount !== null && totalAmount.amount !== detailAmount) {
+      itemWarnings.push("Total berbeda dari penjumlahan rincian. Periksa angka total dan rincian.");
+    }
+    itemWarnings.push(...amountWarnings);
+
+    const detailDescription = detailRows
+      .filter((row) => row.parsed)
+      .map((row) => `${row.label}: Rp${row.parsed!.amount.toLocaleString("id-ID")}`)
+      .join(" · ");
+    const description = detailDescription || section.headingValue || section.name;
+    const evidenceText = [section.name + (section.headingValue ? `: ${section.headingValue}` : ""), ...section.lines].join("\n");
+    const reportStatus = status || (amount !== null ? "reported" : "missing");
+
+    items.push({
+      sourcePosition: 0,
+      reportDate,
+      unitId: unitMatch.unit?.id || null,
+      unitName: unitMatch.unit?.name || section.name,
+      transactionType: "income",
+      amount: amount ?? null,
+      reportStatus,
+      reviewStatus: itemWarnings.length ? "needs_review" : "pending",
+      confidence: Math.max(0.2, Math.min(0.99, (unitMatch.unit ? 0.99 : 0.45) + (reportDate ? 0.2 : 0) + (amount !== null || status ? 0.2 : 0) - itemWarnings.length * 0.05)),
+      duplicateOf: null,
+      conflict: false,
+      warnings: itemWarnings,
+      evidenceText,
+      description
+    });
+  }
+
+  if (items.length !== 12) warnings.push(`Ditemukan ${items.length} bagian unit. Periksa apakah semua unit dalam laporan sudah terbaca.`);
+  return { messages, items, warnings };
 }
 
 export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): ParsedPreview {
@@ -119,6 +256,8 @@ export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): Parse
     hash: hashText(`${m.timestamp || ""}|${m.sender || ""}|${m.text}`)
   }));
 
+  const structured = parseMoneyReport(normalizedRaw, messages, units);
+  if (structured) return structured;
 
   const items: ParsedPreview["items"] = [];
   const warnings: string[] = [];
@@ -127,22 +266,17 @@ export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): Parse
     const wholeStatus = detectStatus(message.text);
     const wholeMatch = matchUnit(message.text, units);
 
-    // Common reporting pattern: unit name on the first line, amount on the next line.
-    // Treat a multi-line message as one report when exactly one unit is recognized.
     if (wholeMatch.unit) {
       const amountLines = lines.filter((line) => amountFromLine(line) !== null);
-      const amountCandidates = amountLines.map((line) => amountFromLine(line)).filter((v): v is number => v !== null);
-      const amount = wholeStatus ? null : (amountCandidates.length ? Math.max(...amountCandidates) : null);
+      const amountCandidates = amountLines.map((line) => amountFromLine(line)).filter((v): v is AmountResult => v !== null);
+      const amount = wholeStatus ? null : (amountCandidates.length ? amountCandidates[amountCandidates.length - 1].amount : null);
       const reportDate = detectReportDate(message.text, message.timestamp);
       const itemWarnings: string[] = [];
       if (!reportDate) itemWarnings.push("Tanggal laporan belum dikenali.");
       if (!wholeStatus && amount === null) itemWarnings.push("Nominal belum ditemukan.");
-      if (amountCandidates.length > 1) itemWarnings.push("Beberapa nominal ditemukan dalam satu pesan. Parser memilih nominal terbesar; periksa rincian dan total.");
+      if (amountCandidates.length > 1) itemWarnings.push("Beberapa nominal ditemukan dalam satu pesan. Periksa rincian dan total.");
       const line = amountLines[amountLines.length - 1] || lines[0] || message.text;
       const reportStatus = wholeStatus || (amount !== null ? "reported" : "missing");
-      const confidence = Math.max(0.1, Math.min(0.99,
-        wholeMatch.confidence + (reportDate ? 0.2 : 0) + (amount !== null || wholeStatus ? 0.2 : 0) - itemWarnings.length * 0.08
-      ));
       items.push({
         sourcePosition: message.position,
         reportDate,
@@ -152,7 +286,7 @@ export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): Parse
         amount,
         reportStatus,
         reviewStatus: itemWarnings.length ? "needs_review" : "pending",
-        confidence,
+        confidence: Math.max(0.1, Math.min(0.99, wholeMatch.confidence + (reportDate ? 0.2 : 0) + (amount !== null || wholeStatus ? 0.2 : 0) - itemWarnings.length * 0.08)),
         duplicateOf: null,
         conflict: false,
         warnings: itemWarnings,
@@ -162,23 +296,20 @@ export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): Parse
       continue;
     }
 
-    // Fallback for messages that mention multiple units or contain a report per line.
     for (const line of lines) {
       const status = detectStatus(line);
       const { unit, confidence: unitConfidence } = matchUnit(line, units);
-      const amount = amountFromLine(line);
+      const amountResult = amountFromLine(line);
+      const amount = amountResult?.amount ?? null;
       const date = detectReportDate(line, message.timestamp);
       const likelyReport = Boolean(unit || status || amount !== null || /\b(total|pendapatan|omset|pemasukan|setoran)\b/i.test(line));
       if (!likelyReport) continue;
-
       const itemWarnings: string[] = [];
       if (!unit) itemWarnings.push("Unit belum dikenali. Pilih unit secara manual.");
       if (!date) itemWarnings.push("Tanggal laporan belum dikenali.");
       if (status && amount !== null) itemWarnings.push("Baris berisi status dan nominal; periksa apakah keduanya memang satu laporan.");
       if (!status && amount === null) itemWarnings.push("Nominal belum ditemukan.");
-      const confidence = Math.max(0.1, Math.min(0.99,
-        (unit ? unitConfidence : 0.2) + (date ? 0.2 : 0) + (amount !== null || status ? 0.2 : 0) - (itemWarnings.length * 0.08)
-      ));
+      if (amountResult?.warning) itemWarnings.push(amountResult.warning);
       items.push({
         sourcePosition: message.position,
         reportDate: date,
@@ -188,7 +319,7 @@ export function parseWhatsAppText(rawText: string, units: BusinessUnit[]): Parse
         amount: status ? null : amount,
         reportStatus: status || (amount !== null ? "reported" : "missing"),
         reviewStatus: itemWarnings.length ? "needs_review" : "pending",
-        confidence,
+        confidence: Math.max(0.1, Math.min(0.99, (unit ? unitConfidence : 0.2) + (date ? 0.2 : 0) + (amount !== null || status ? 0.2 : 0) - itemWarnings.length * 0.08)),
         duplicateOf: null,
         conflict: false,
         warnings: itemWarnings,

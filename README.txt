@@ -1,35 +1,44 @@
-REKAPKU M07 - Build Fix
-=======================
+REKAPKU M07 - WhatsApp Uang Masuk Update
+=========================================
 
-Isi ZIP:
-- apply-fix.mjs : skrip Node.js untuk memperbarui tiga file yang gagal build.
+Pembaruan ini menambahkan pembacaan laporan dengan format "List UANG MASUK".
 
-Cara pakai:
-1. Ekstrak ZIP.
-2. Salin apply-fix.mjs ke folder root repository REKAPKU_Milestone_01.
-3. Pastikan folder root berisi package.json dan src/.
+File sumber yang diperbarui di dalam ZIP:
+- src/features/whatsapp-import/parser.ts
+- src/features/whatsapp-import/parser.test.ts
+
+Satu skrip untuk memperbarui UI:
+- apply-ui-update.mjs
+
+Cara menerapkan:
+1. Ekstrak ZIP ke komputer.
+2. Salin folder src/ ke root repository REKAPKU_Milestone_01 dan izinkan
+   penggantian dua file yang sama.
+3. Salin apply-ui-update.mjs ke root repository.
 4. Jalankan:
-   node apply-fix.mjs
-5. Jalankan verifikasi:
+   node apply-ui-update.mjs
+5. Jalankan:
    npm test
    npm run build
-6. Jika build berhasil, commit perubahan dan biarkan Vercel deploy ulang.
 
-Skrip hanya mengubah:
-- src/features/reports/ReportsPage.tsx
-- src/features/reports/backupService.ts
-- src/features/whatsapp-import/WhatsAppImportPage.tsx
+UI akan menampilkan rekomendasi unit yang belum terdaftar dan tombol
+"Konfirmasi & buat unit". Unit hanya dibuat setelah tombol diklik. Setelah
+unit dibuat, kandidat tetap belum menjadi transaksi sampai tombol Setujui
+diklik.
 
-Skrip membuat salinan .bak sebelum menulis perubahan. Skrip juga melakukan
-pemeriksaan semua potongan kode terlebih dahulu; jika salah satu potongan
-tidak cocok dengan source yang ada, skrip berhenti tanpa mengubah file.
+Aturan parsing:
+- Mengenali tanggal Indonesia, misalnya Senin, 30 November 2026.
+- Mengenali baris unit bernomor.
+- Menjumlahkan rincian seperti pagi + siang atau tunai + tabungan.
+- Jika baris total tersedia, menggunakan total dan memeriksa kecocokannya
+  dengan penjumlahan rincian agar tidak menghitung dua kali.
+- Unit yang tidak terdaftar menjadi rekomendasi, bukan langsung dibuat.
+- Format 320.00 ditafsirkan sebagai Rp320.000 dengan peringatan yang wajib
+  diperiksa saat preview. Parser tidak menganggap format ini pasti benar.
+- Baris unit kosong tetap ditampilkan sebagai laporan kosong, bukan transaksi.
 
-Perubahan memperbaiki import ikon yang tidak dipakai, bentuk transaksi Dexie,
-tipe data restore/backup, dan BufferSource Web Crypto.
-
-Tidak mengubah schema database, migration Supabase, konfigurasi environment,
-atau pekerjaan M08.
-
-Penting:
-ZIP ini berisi skrip penerapan perubahan, bukan seluruh proyek. Terapkan hanya
-pada repository yang sesuai dengan source yang diperiksa.
+Batasan:
+- Tidak ada perubahan schema IndexedDB atau migration Supabase.
+- Tidak ada perubahan M08.
+- File parser dan test disusun berdasarkan source M07 pada branch main yang
+  diperiksa. Jalankan seluruh test dan build sebelum deploy.

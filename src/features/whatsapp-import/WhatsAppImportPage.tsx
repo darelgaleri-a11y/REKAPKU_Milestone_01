@@ -6,6 +6,7 @@ import PageHeader from "../../components/PageHeader";
 import StatusPill from "../../components/StatusPill";
 import type { ImportItem, WhatsAppImport } from "../../types/import";
 import { approveImportItem, createWhatsAppImport, getImportItems, getSourceMessage, listImports, rejectImportItem, updateImportItem } from "./importRepository";
+import { createBusinessUnit, normalizeUnitText } from "../units/unitRepository";
 
 function money(value: number | null): string {
   return value === null ? "—" : new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -90,6 +91,22 @@ export default function WhatsAppImportPage() {
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memperbarui kandidat.");
+    }
+  }
+
+  async function confirmSuggestedUnit(item: ImportItem) {
+    if (!item.unitName?.trim() || item.unitId) return;
+    try {
+      const normalized = normalizeUnitText(item.unitName);
+      const existing = units.find((unit) => unit.normalizedName === normalized);
+      if (existing && !existing.isActive) {
+        throw new Error("Nama unit sudah ada tetapi sedang diarsipkan. Aktifkan kembali unit tersebut dari Master Unit.");
+      }
+      const unit = existing || await createBusinessUnit({ name: item.unitName });
+      await updateItem(item, { unitId: unit.id, unitName: unit.name, warnings: item.warnings.filter((warning) => !warning.toLowerCase().includes("unit belum terdaftar")) });
+      setNotice(`Unit "${unit.name}" berhasil ditautkan ke kandidat ini. Transaksi belum disimpan; tetap perlu persetujuan.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal membuat unit baru.");
     }
   }
 
@@ -190,6 +207,13 @@ export default function WhatsAppImportPage() {
                       <StatusPill tone="blue">{Math.round(item.confidence * 100)}% yakin</StatusPill>
                     </div>
                   </div>
+                  {!item.unitId && item.unitName ? (
+                    <div className="candidate-warning">
+                      <AlertTriangle size={14}/>
+                      <span>Rekomendasi unit baru: <b>{item.unitName}</b>. Unit belum dibuat. Konfirmasi terlebih dahulu untuk menambahkannya ke Master Unit.</span>
+                      <button className="button secondary" onClick={() => void confirmSuggestedUnit(item)}>Konfirmasi & buat unit</button>
+                    </div>
+                  ) : null}
                   <div className="candidate-fields">
                     <label className="field"><span>Unit usaha</span><select value={item.unitId || ""} onChange={(e) => {
                       const unit = units.find((u) => u.id === e.target.value);
