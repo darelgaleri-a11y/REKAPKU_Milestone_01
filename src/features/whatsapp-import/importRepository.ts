@@ -15,12 +15,30 @@ function stableHash(value: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+async function loadExistingImport(existing: WhatsAppImport, warning: string) {
+  const [messages, items] = await Promise.all([
+    db.sourceMessages.where("importId").equals(existing.id).sortBy("position"),
+    db.importItems.where("importId").equals(existing.id).toArray()
+  ]);
+  return { record: existing, messages, items, warnings: [warning], duplicateImport: true };
+}
+
 export async function createWhatsAppImport(rawText: string, sourceName: string, units: BusinessUnit[]) {
+  const normalizedText = rawText.trim().replace(/\r\n?/g, "\n");
+  const sourceHash = stableHash(normalizedText);
+
+  // sourceHash is a unique IndexedDB index. Reopen the old session for identical content.
+  const existing = await db.whatsappImports.where("sourceHash").equals(sourceHash).first();
+  if (existing) {
+    return loadExistingImport(
+      existing,
+      "Laporan dengan isi yang sama sudah pernah diimpor. Sesi impor lama dibuka kembali agar tidak terjadi duplikasi."
+    );
+  }
+
   const preview = parseWhatsAppText(rawText, units);
   const now = new Date().toISOString();
   const importId = id();
-  const sourceHash = stableHash(rawText.trim().replace(/\r\n?/g, "\n"));
-  const existing = await db.whatsappImports.where("sourceHash").equals(sourceHash).first();
 
   const record: WhatsAppImport = {
     id: importId,
@@ -35,9 +53,7 @@ export async function createWhatsAppImport(rawText: string, sourceName: string, 
     updatedAt: now
   };
 
-  const sourceRows: SourceMessage[] = preview.messages.map((m) => ({
-    id: id(), importId, ...m
-  }));
+  const sourceRows: SourceMessage[] = preview.messages.map((m) => ({ id: id(), importId, ...m }));
   const messageIdByPosition = new Map(sourceRows.map((m) => [m.position, m.id]));
   const itemRows: ImportItem[] = preview.items.map((item) => ({
     id: id(),
@@ -48,21 +64,9 @@ export async function createWhatsAppImport(rawText: string, sourceName: string, 
     updatedAt: now
   }));
 
-  // Duplicate import file is allowed to preview, but marked for review. It is never auto-posted.
-  if (existing) {
-    for (const item of itemRows) {
-      item.warnings.push("Isi impor ini pernah dimasukkan sebelumnya. Periksa kemungkinan duplikat.");
-      item.reviewStatus = "needs_review";
-    }
-  }
-
-  // Compare candidate reports with existing candidates/ledger, never auto-delete.
   for (const item of itemRows) {
     if (!item.reportDate || !item.unitId || item.amount === null) continue;
-    const same = await db.importItems
-      .where("[reportDate+unitId]")
-      .equals([item.reportDate, item.unitId])
-      .toArray();
+    const same = await db.importItems.where("[reportDate+unitId]").equals([item.reportDate, item.unitId]).toArray();
     const prior = same.find((x) => x.amount === item.amount && x.reportStatus === item.reportStatus);
     const conflict = same.find((x) => x.amount !== item.amount && x.reportStatus === "reported");
     if (prior) {
@@ -76,13 +80,25 @@ export async function createWhatsAppImport(rawText: string, sourceName: string, 
     }
   }
 
-  await db.transaction("rw", db.whatsappImports, db.sourceMessages, db.importItems, async () => {
-    await db.whatsappImports.add(record);
-    await db.sourceMessages.bulkAdd(sourceRows);
-    if (itemRows.length) await db.importItems.bulkAdd(itemRows);
-  });
+  try {
+    await db.transaction("rw", db.whatsappImports, db.sourceMessages, db.importItems, async () => {
+      await db.whatsappImports.add(record);
+      await db.sourceMessages.bulkAdd(sourceRows);
+      if (itemRows.length) await db.importItems.bulkAdd(itemRows);
+    });
+  } catch (error) {
+    // Handle two identical imports submitted concurrently.
+    const racedDuplicate = await db.whatsappImports.where("sourceHash").equals(sourceHash).first();
+    if (racedDuplicate && error instanceof DOMException && error.name === "ConstraintError") {
+      return loadExistingImport(
+        racedDuplicate,
+        "Laporan yang sama baru saja diimpor pada sesi lain. Sesi tersebut dibuka kembali."
+      );
+    }
+    throw error;
+  }
 
-  return { record, messages: sourceRows, items: itemRows, warnings: preview.warnings, duplicateImport: Boolean(existing) };
+  return { record, messages: sourceRows, items: itemRows, warnings: preview.warnings, duplicateImport: false };
 }
 
 export async function listImports(): Promise<WhatsAppImport[]> {
