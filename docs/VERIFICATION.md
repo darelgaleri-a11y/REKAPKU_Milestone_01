@@ -16,3 +16,18 @@
 - Backup files include local import source data and may contain raw WhatsApp content. Keep them private.
 - Restore replaces the full local database after schema, row, duplicate-ID, and SHA-256 checksum validation.
 - No cloud AI, Supabase credentials, service-role key, or cloud sync were added in M04.
+
+## M05 checks
+- M05 scope cross-checked against design `docs/09_AI_REVENUE_ANALYSIS.md`, Epic 5 backlog, database ERD and test plan.
+- Analytics reuses the M04 confirmed-transaction report repository; draft, void and soft-deleted rows remain excluded.
+- Period comparison uses the immediately preceding window with equal day count; zero previous income produces `N/A` growth.
+- Coverage is limited to explicit imported report markers; missing calendar dates are not inferred.
+- Local insight templates include numeric evidence, confidence, recommendations and limitations. Anomaly wording is restricted to "perlu diperiksa".
+- Dexie schema v4 adds local analysis history without changing existing ledger records.
+- Backup schema v4 includes analysis history and includes a schema-v3 compatibility path that verifies the legacy checksum before migration.
+- Added tests for equal-length comparison windows, zero denominator, evidence-backed insights and schema-v3 backup migration.
+
+## M05 verification limitations
+- `npm install` timed out in the execution environment because package dependencies were unavailable; full `npm run build` and `npm test` could not be run.
+- A global TypeScript check was attempted but is blocked by missing React, Dexie, Vite and Vitest packages. Its resulting module/type errors are environmental and do not constitute a successful build.
+- No cloud AI provider is called in M05. This milestone is local rules/template analytics only.

@@ -1,0 +1,35 @@
+import type { AnalysisInsight, AnalysisMetrics } from "./analyticsTypes";
+function median(values: number[]): number { if (!values.length) return 0; const sorted = [...values].sort((a,b)=>a-b); const mid=Math.floor(sorted.length/2); return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2; }
+function money(value:number):string { return new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value); }
+function pct(value:number):string { return `${value>=0?"+":""}${value.toFixed(1).replace(".",",")}%`; }
+export function buildLocalInsights(metrics:AnalysisMetrics):{summary:string;insights:AnalysisInsight[]} {
+  const insights:AnalysisInsight[]=[]; const confidence=metrics.dataQuality.confidence; const c=metrics.comparison;
+  if(c.growthPct!==null) insights.push({id:"comparison-0",type:"comparison",title:`Pendapatan ${c.delta>=0?"meningkat":"menurun"} ${Math.abs(c.growthPct).toFixed(1).replace(".",",")}%`,summary:`Pendapatan periode ini ${money(c.currentIncome)} dibanding ${money(c.previousIncome)} pada periode pembanding. Selisih ${money(c.delta)}.`,severity:Math.abs(c.growthPct)>=20?"watch":"info",confidence,evidence:{current_total:c.currentIncome,previous_total:c.previousIncome,delta:c.delta,growth_pct:Number(c.growthPct.toFixed(2)),comparison_start:c.startDate,comparison_end:c.endDate},recommendation:"Periksa perubahan kontribusi unit dan pastikan cakupan laporan kedua periode sebanding.",limitations:"Perubahan total tidak membuktikan penyebab dan bukan otomatis perubahan laba bersih."});
+  else insights.push({id:"comparison-0",type:"comparison",title:"Perbandingan belum tersedia",summary:"Pendapatan periode pembanding bernilai nol. Persentase pertumbuhan tidak dihitung agar tidak menghasilkan nilai tak hingga.",severity:"info",confidence:0.95,evidence:{current_total:c.currentIncome,previous_total:c.previousIncome,growth_pct:null},recommendation:"Gunakan nominal saat membandingkan sampai periode pembanding memiliki pendapatan.",limitations:"Persentase pertumbuhan tidak terdefinisi jika nilai awal nol."});
+  const top=metrics.units.filter((u)=>u.income>0).sort((a,b)=>b.income-a.income)[0];
+  if(top) insights.push({id:`contribution-${insights.length}`,type:"contribution",title:`${top.unitName} menjadi kontributor terbesar`,summary:`Unit ini menyumbang ${pct(top.contribution*100)} dari total pemasukan, senilai ${money(top.income)}.`,severity:top.contribution>=0.6?"watch":"info",confidence,evidence:{unit_id:top.unitId,unit_income:top.income,contribution_pct:Number((top.contribution*100).toFixed(2)),organization_income:metrics.totals.income},recommendation:"Pantau ketergantungan pendapatan pada unit teratas dan bandingkan kinerjanya dengan periode sebelumnya.",limitations:"Kontribusi besar bukan berarti unit lain berkinerja buruk."});
+  const daily=metrics.daily.map((d)=>d.income);
+  if (daily.length >= 6) {
+    const previousWindow = daily.slice(-6, -3);
+    const recentWindow = daily.slice(-3);
+    const previousAverage = previousWindow.reduce((sum, value) => sum + value, 0) / previousWindow.length;
+    const recentAverage = recentWindow.reduce((sum, value) => sum + value, 0) / recentWindow.length;
+    const movingGrowth = previousAverage > 0 ? ((recentAverage - previousAverage) / previousAverage) * 100 : null;
+    insights.push({
+      id: `trend-${insights.length}`, type: "trend",
+      title: movingGrowth === null ? "Tren belum dapat dibandingkan" : `Rata-rata 3 hari aktif terakhir ${movingGrowth >= 0 ? "naik" : "turun"}`,
+      summary: `Rata-rata pemasukan pada tiga hari aktif terakhir ${money(recentAverage)}; tiga hari aktif sebelumnya ${money(previousAverage)}.`,
+      severity: movingGrowth !== null && Math.abs(movingGrowth) >= 25 ? "watch" : "info", confidence,
+      evidence: { recent_3_active_day_average: Math.round(recentAverage), previous_3_active_day_average: Math.round(previousAverage), moving_growth_pct: movingGrowth === null ? null : Number(movingGrowth.toFixed(2)) },
+      recommendation: "Periksa transaksi dan kelengkapan laporan pada hari-hari yang membentuk perubahan rata-rata ini.",
+      limitations: "Moving average menggunakan hari yang memiliki transaksi, bukan seluruh tanggal kalender. Ini bukan bukti tren jangka panjang atau musiman."
+    });
+  }
+  if(daily.length>=4){const center=median(daily),mad=median(daily.map((v)=>Math.abs(v-center)));const candidates=metrics.daily.filter((d)=>mad>0?Math.abs(d.income-center)/(1.4826*mad)>=3.5:center>0&&d.income>=center*3).sort((a,b)=>Math.abs(b.income-center)-Math.abs(a.income-center)).slice(0,3);
+    for(const d of candidates) insights.push({id:`anomaly-${insights.length}`,type:"anomaly",title:`Pendapatan ${d.label} perlu diperiksa`,summary:`Pendapatan harian ${money(d.income)} berbeda jauh dari median harian ${money(center)}.`,severity:"watch",confidence:Math.min(confidence,0.82),evidence:{date:d.key,income:d.income,median_income:center,mad},recommendation:"Periksa bukti transaksi, kemungkinan revisi, dan kelengkapan laporan pada tanggal tersebut.",limitations:"Kandidat anomali bukan bukti kesalahan atau kecurangan. Perbedaan bisa berasal dari pola operasional yang sah."});}
+  const cv=metrics.coverage;
+  if(cv.percentage!==null) insights.push({id:`coverage-${insights.length}`,type:"coverage",title:`Kelengkapan penanda laporan ${cv.percentage.toFixed(1).replace(".",",")}%`,summary:`${cv.reportedPairs} dilaporkan, ${cv.missingPairs} ditandai belum melapor, ${cv.holidayPairs} libur, dan ${cv.closedPairs} tutup dari ${cv.expectedPairs} pasangan tanggal-unit.`,severity:cv.percentage<80?"important":"info",confidence:cv.expectedPairs?0.95:0.4,evidence:{expected_pairs:cv.expectedPairs,reported_pairs:cv.reportedPairs,missing_pairs:cv.missingPairs,holiday_pairs:cv.holidayPairs,closed_pairs:cv.closedPairs,coverage_pct:Number(cv.percentage.toFixed(2))},recommendation:"Tindak lanjuti penanda belum melapor dan pastikan status libur/tutup dicatat dengan benar.",limitations:"Kelengkapan hanya dihitung dari penanda eksplisit pada hasil impor. Tanggal tanpa pesan tidak otomatis dianggap tidak melapor."});
+  if(!metrics.totals.transactionCount) insights.push({id:`recommendation-${insights.length}`,type:"recommendation",title:"Belum ada transaksi terkonfirmasi",summary:"Mesin analitik tidak menemukan transaksi terkonfirmasi dalam periode yang dipilih.",severity:"info",confidence:1,evidence:{transaction_count:0,income:0,expense:0},recommendation:"Periksa filter periode/unit atau catat transaksi dan setujui kandidat impor yang valid.",limitations:"Tidak adanya transaksi pada ledger tidak membuktikan bahwa aktivitas usaha tidak terjadi."});
+  const summary=metrics.totals.transactionCount?`Tercatat ${metrics.totals.transactionCount} transaksi terkonfirmasi dengan pemasukan ${money(metrics.totals.income)} dan pengeluaran ${money(metrics.totals.expense)}. Selisihnya ${money(metrics.totals.difference)}. Skor kualitas data ${metrics.dataQuality.score}/100.`:"Belum ada transaksi terkonfirmasi pada filter periode dan unit yang dipilih.";
+  return {summary,insights};
+}

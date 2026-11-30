@@ -10,6 +10,7 @@ import UnitManager from "./features/units/UnitManager";
 import WhatsAppImportPage from "./features/whatsapp-import/WhatsAppImportPage";
 import TransactionsPage from "./features/transactions/TransactionsPage";
 import ReportsPage from "./features/reports/ReportsPage";
+import AIAnalysisPage from "./features/ai-analysis/AIAnalysisPage";
 import { getReportData } from "./features/reports/reportRepository";
 import PageHeader from "./components/PageHeader";
 import StatusPill from "./components/StatusPill";
@@ -270,9 +271,10 @@ export default function App() {
           {page === "import" ? <WhatsAppImportPage /> : null}
           {page === "transactions" ? <TransactionsPage /> : null}
           {page === "reports" ? <ReportsPage /> : null}
-          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" ? <PlaceholderPage page={page} /> : null}
+          {page === "ai" ? <AIAnalysisPage /> : null}
+          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" && page !== "reports" && page !== "ai" ? <PlaceholderPage page={page} /> : null}
         </div>
-        <footer className="app-footer"><span>REKAPKU v0.4.0 · Milestone 04</span><span>Offline-first finance workspace</span></footer>
+        <footer className="app-footer"><span>REKAPKU v0.5.0 · Milestone 05</span><span>Offline-first finance workspace</span></footer>
       </main>
     </div>
   );

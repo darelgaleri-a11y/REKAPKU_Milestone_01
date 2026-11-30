@@ -1,12 +1,12 @@
 {
   "project": "REKAPKU",
-  "version": "0.4.0",
-  "milestone": "04-dashboard-reporting-export",
-  "status": "m04-implemented-runtime-build-not-verified",
+  "version": "0.5.0",
+  "milestone": "05-local-analytics-ai-analysis",
+  "status": "m05-implemented-local-analytics-runtime-build-pending",
   "platform": "PWA",
   "architecture": "offline-first",
   "frontend": "React + TypeScript + Vite",
-  "local_database": "IndexedDB via Dexie.js (schema v3)",
+  "local_database": "IndexedDB via Dexie.js (schema v4)",
   "implemented": [
     "PWA shell and offline-first local database",
     "business unit CRUD, aliases, archive and restore activation",
@@ -20,10 +20,14 @@
     "date range and unit filters with common presets",
     "seven-sheet XLSX export",
     "JSON backup of all local tables with SHA-256 checksum",
-    "validated preview and atomic replacement restore"
+    "validated preview and atomic replacement restore",
+    "Local deterministic analytics engine for period comparison, growth, unit contribution, daily trends, robust anomaly candidates and explicit report-marker coverage",
+    "Offline template insight builder with evidence, confidence, limitations and recommendations",
+    "AI Analysis page with period/unit filters, evidence drill-down, quality indicators, feedback and local analysis history",
+    "Dexie schema v4 for analysis runs and insight history",
+    "Short-window moving-average comparison across active transaction days"
   ],
   "not_yet_implemented": [
-    "Local deterministic analytics and offline AI Analysis page (M05)",
     "Optional cloud AI gateway and consent (M06)",
     "Supabase Auth, PostgreSQL RLS, cloud sync and multiuser (M06)",
     "Production hardening, UAT and release verification (M07)"
@@ -56,6 +60,10 @@
     "Parser requires validation against sanitized real WhatsApp samples",
     "Local actor remains a fixed admin placeholder; authentication and roles are not implemented",
     "Runtime React/Vite build and Vitest suite were not executable in the current environment because dependencies could not be installed",
-    "Backup restore accepts only current local schema version 3"
+    "Backup restore accepts only current local schema version 3",
+    "Coverage counts only explicit report markers imported from WhatsApp; it does not infer missed reports from calendar gaps",
+    "Forecasting is not enabled because the M05 local engine does not yet have sufficient historical validation",
+    "No LLM/cloud AI is called in M05; all insight text is generated locally from deterministic metrics",
+    "Full React/Vite build and Vitest suite must be run in an environment with dependencies installed"
   ]
 }

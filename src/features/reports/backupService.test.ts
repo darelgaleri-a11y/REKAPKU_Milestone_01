@@ -9,6 +9,8 @@ beforeEach(async () => {
   await db.businessUnits.add({
     id:"u1",name:"Unit Satu",normalizedName:"unit satu",category:"Retail",aliases:[],isActive:true,createdAt:"",updatedAt:""
   });
+
+
 });
 
 describe("backup service", () => {
@@ -42,5 +44,17 @@ describe("backup service", () => {
     expect(await db.businessUnits.count()).toBe(1);
     expect(await db.businessUnits.get("u1")).toBeTruthy();
     expect(await db.businessUnits.get("u2")).toBeUndefined();
+  });
+  it("migrates a valid schema v3 backup without losing existing records", async () => {
+    const legacyTables = ["businessUnits", "appSettings", "whatsappImports", "sourceMessages", "importItems", "transactions", "auditLogs", "periodLocks"] as const;
+    const data = Object.fromEntries(legacyTables.map((name) => [name, name === "businessUnits" ? [{ id:"legacy-unit", name:"Unit Lama", normalizedName:"unit lama", isActive:true, category:"Retail", aliases:[], createdAt:"", updatedAt:"" }] : []]));
+    const canonical = JSON.stringify({ app:"REKAPKU", schemaVersion:3, data });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+    const checksum = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2,"0")).join("");
+    const migrated = await parseBackupText(JSON.stringify({ app:"REKAPKU", schemaVersion:3, exportedAt:"2026-11-30T00:00:00.000Z", checksum, data }));
+    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.data.businessUnits).toHaveLength(1);
+    expect(migrated.data.analysisRuns).toEqual([]);
+    expect(migrated.data.analysisInsights).toEqual([]);
   });
 });
