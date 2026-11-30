@@ -8,6 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, initializeLocalDatabase } from "./lib/db";
 import UnitManager from "./features/units/UnitManager";
 import WhatsAppImportPage from "./features/whatsapp-import/WhatsAppImportPage";
+import TransactionsPage from "./features/transactions/TransactionsPage";
 import PageHeader from "./components/PageHeader";
 import StatusPill from "./components/StatusPill";
 
@@ -261,7 +262,8 @@ export default function App() {
           {page === "dashboard" ? <Dashboard onNavigate={navigate} /> : null}
           {page === "units" ? <UnitManager /> : null}
           {page === "import" ? <WhatsAppImportPage /> : null}
-          {page !== "dashboard" && page !== "units" && page !== "import" ? <PlaceholderPage page={page} /> : null}
+          {page === "transactions" ? <TransactionsPage /> : null}
+          {page !== "dashboard" && page !== "units" && page !== "import" && page !== "transactions" ? <PlaceholderPage page={page} /> : null}
         </div>
         <footer className="app-footer"><span>REKAPKU v0.1.0 · Milestone 01</span><span>Offline-first finance workspace</span></footer>
       </main>

@@ -93,3 +93,6 @@ public/
 Lihat `docs/MILESTONE_02.md` untuk cakupan, batasan, dan skenario uji.
 
 Lihat `docs/MILESTONE_02.md` untuk cakupan, batasan, dan skenario uji.
+
+## Milestone 03
+Transaction management, manual input, correction workflow, audit trail, soft delete, void, and period locking are implemented. See `docs/MILESTONE_03.md`.

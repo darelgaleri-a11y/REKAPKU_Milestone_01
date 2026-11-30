@@ -1,12 +1,12 @@
 {
   "project": "REKAPKU",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "milestone": "01-foundation",
-  "status": "m02-whatsapp-import-implemented",
+  "status": "m03-transaction-management-implemented",
   "platform": "PWA",
   "architecture": "offline-first",
   "frontend": "React + TypeScript + Vite",
-  "local_database": "IndexedDB via Dexie.js (schema v2)",
+  "local_database": "IndexedDB via Dexie.js (schema v3)",
   "implemented": [
     "professional dashboard shell",
     "PWA manifest and service worker configuration",
@@ -24,7 +24,8 @@
   ],
   "milestones": {
     "M01": "foundation",
-    "M02": "whatsapp-import-engine"
+    "M02": "whatsapp-import-engine",
+    "M03": "transaction-management-audit-trail"
   },
   "implemented_features": [
     "paste WhatsApp",
@@ -33,10 +34,18 @@
     "source message evidence",
     "preview and manual correction",
     "duplicate/conflict hints",
-    "approve/reject workflow"
+    "approve/reject workflow",
+    "manual income/expense transactions",
+    "transaction list and filters",
+    "correction workflow with before/after audit",
+    "soft delete and restore",
+    "void status",
+    "period locking"
   ],
   "limitations": [
     "Parser requires validation against sanitized real WhatsApp samples",
-    "No XLSX, analytics, cloud sync, or AI in M02"
+    "No XLSX, analytics, cloud sync, or AI in M02",
+    "Local actor is a fixed admin placeholder; authentication/roles are not implemented",
+    "M02 imported transaction record compatibility remains transitional"
   ]
 }

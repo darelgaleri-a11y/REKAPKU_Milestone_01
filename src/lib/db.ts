@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type { AppSetting, BusinessUnit } from "../types";
 import type { ImportItem, LedgerTransaction, SourceMessage, WhatsAppImport } from "../types/import";
+import type { AuditLog, FinancialTransaction, PeriodLock } from "../types/transactions";
 
 export class RekapkuDatabase extends Dexie {
   businessUnits!: Table<BusinessUnit, string>;
@@ -8,7 +9,9 @@ export class RekapkuDatabase extends Dexie {
   whatsappImports!: Table<WhatsAppImport, string>;
   sourceMessages!: Table<SourceMessage, string>;
   importItems!: Table<ImportItem, string>;
-  transactions!: Table<LedgerTransaction, string>;
+  transactions!: Table<FinancialTransaction | LedgerTransaction, string>;
+  auditLogs!: Table<AuditLog, string>;
+  periodLocks!: Table<PeriodLock, string>;
 
   constructor() {
     super("rekapku-local");
@@ -23,6 +26,27 @@ export class RekapkuDatabase extends Dexie {
       sourceMessages: "&id, importId, [importId+position], hash",
       importItems: "&id, importId, sourceMessageId, reportDate, unitId, reviewStatus, duplicateOf, [reportDate+unitId]",
       transactions: "&id, &importItemId, sourceMessageId, businessUnitId, reportDate, status, [reportDate+businessUnitId]"
+    });
+    this.version(3).stores({
+      businessUnits: "&id, &normalizedName, name, isActive, updatedAt",
+      appSettings: "&key, updatedAt",
+      whatsappImports: "&id, &sourceHash, status, createdAt",
+      sourceMessages: "&id, importId, [importId+position], hash",
+      importItems: "&id, importId, sourceMessageId, reportDate, unitId, reviewStatus, duplicateOf, [reportDate+unitId]",
+      transactions: "&id, importItemId, sourceMessageId, businessUnitId, reportDate, status, deletedAt, [reportDate+businessUnitId], [status+deletedAt]",
+      auditLogs: "&id, entityType, entityId, action, createdAt, [entityType+entityId]",
+      periodLocks: "&id, periodStart, periodEnd, lockedAt"
+    }).upgrade(async (tx) => {
+      await tx.table("transactions").toCollection().modify((record: Record<string, unknown>) => {
+        record.importItemId = record.importItemId ?? null;
+        record.sourceMessageId = record.sourceMessageId ?? null;
+        record.category = record.category ?? "";
+        record.paymentMethod = record.paymentMethod ?? "";
+        record.description = record.description ?? "";
+        record.updatedAt = record.updatedAt ?? record.createdAt ?? new Date().toISOString();
+        record.deletedAt = record.deletedAt ?? null;
+        record.version = record.version ?? 1;
+      });
     });
   }
 }

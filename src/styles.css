@@ -267,3 +267,63 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
   .candidate-buttons .button { flex:1; }
   .source-name { max-width:100%; margin-left:0; }
 }
+
+
+/* M03 — Transaction ledger, correction workflow and period controls */
+.transaction-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.transaction-kpis .kpi-card { display:flex; flex-direction:column; gap:9px; }
+.transaction-kpis .kpi-card span { color:#7d8b9c; font-size:9px; font-weight:700; }
+.transaction-kpis .kpi-card b { color:#203850; font:800 17px Manrope,Inter,sans-serif; overflow-wrap:anywhere; }
+.transaction-panel { margin-bottom:14px; }
+.transaction-panel .panel-toolbar h2 { display:flex; align-items:center; gap:8px; }
+.transaction-filters { display:grid; grid-template-columns:minmax(170px,1.5fr) repeat(2,minmax(120px,.8fr)) minmax(135px,1fr) minmax(120px,.8fr) minmax(130px,.8fr); gap:8px; margin:15px 0 12px; align-items:center; }
+.transaction-filters > input,.transaction-filters > select { min-width:0; width:100%; height:35px; padding:0 9px; border:1px solid #e1e8f0; border-radius:8px; color:#42566d; background:white; font-size:9px; }
+.transaction-filters .search-box { min-width:0; }
+.archive-toggle { display:flex; align-items:center; gap:6px; color:#77879a; font-size:9px; white-space:nowrap; }
+.transaction-table-wrap { overflow:auto; border:1px solid #edf1f5; border-radius:9px; }
+.transaction-table { width:100%; border-collapse:collapse; min-width:760px; }
+.transaction-table th { padding:11px 12px; color:#8a97a8; background:#f8fafc; text-align:left; font-size:9px; font-weight:750; white-space:nowrap; }
+.transaction-table td { padding:11px 12px; border-top:1px solid #edf1f5; color:#53667c; font-size:10px; vertical-align:middle; }
+.transaction-table td b,.transaction-table td small { display:block; }
+.transaction-table td b { color:#354c65; font-size:10px; }
+.transaction-table td small { margin-top:3px; color:#97a2b0; font-size:8px; }
+.amount-cell { color:#253d57 !important; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.type-income { color:#087c6b; font-weight:700; }.type-expense { color:#b97917; font-weight:700; }
+.row-actions { display:flex; align-items:center; gap:4px; }
+.row-actions button,.icon-button { display:grid; place-items:center; width:29px; height:29px; border:1px solid #e6ecf3; border-radius:7px; color:#64768b; background:white; }
+.row-actions button:hover,.icon-button:hover { color:#2f6fed; border-color:#b9cef5; background:#f7faff; }
+.period-lock-panel { margin-top:14px; }
+.lock-form { display:grid; grid-template-columns:repeat(2,minmax(130px,.8fr)) minmax(180px,1.4fr) auto; gap:10px; align-items:end; margin-top:14px; }
+.lock-form .field { margin:0; }
+.lock-form input { width:100%; height:36px; padding:0 9px; border:1px solid #e1e8f0; border-radius:8px; font-size:10px; }
+.lock-list { display:grid; gap:8px; margin-top:14px; }
+.lock-list > div { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid #edf1f5; border-radius:8px; }
+.lock-list b,.lock-list small { display:block; }.lock-list b { color:#40566e; font-size:10px; }.lock-list small { margin-top:3px; color:#8996a7; font-size:9px; }
+.transaction-modal { width:min(680px,100%); }
+.transaction-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.transaction-form-grid .field { margin:0; }.transaction-form-grid .field.full { grid-column:1/-1; }
+.transaction-form-grid input,.transaction-form-grid select,.transaction-form-grid textarea,.modal-card .field textarea { width:100%; padding:9px 10px; border:1px solid #dfe6ef; border-radius:8px; color:#344b64; background:white; font-size:10px; }
+.transaction-form-grid input,.transaction-form-grid select { height:37px; }
+.audit-modal { width:min(700px,100%); }
+.audit-list { display:grid; gap:10px; max-height:55vh; overflow:auto; margin-top:14px; }
+.audit-list article { padding:11px; border:1px solid #e8edf4; border-radius:9px; }
+.audit-list article > div { display:flex; align-items:center; gap:9px; }.audit-list small { color:#8996a7; font-size:9px; }
+.audit-list p { color:#53667c; font-size:10px; }
+.audit-list details summary { color:#2f6fed; font-size:9px; cursor:pointer; }
+.audit-list pre { max-height:220px; overflow:auto; padding:10px; border-radius:7px; background:#f7f9fc; font-size:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:1100px) {
+  .transaction-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .transaction-filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .transaction-filters .search-box { grid-column:span 2; }
+  .lock-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lock-form .field:nth-child(3) { grid-column:1/-1; }
+}
+@media(max-width:650px) {
+  .transaction-kpis { gap:8px; }.transaction-kpis .kpi-card { padding:12px; }.transaction-kpis .kpi-card b { font-size:14px; }
+  .transaction-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .transaction-filters .search-box { grid-column:1/-1; }
+  .transaction-panel .panel-toolbar { flex-direction:column; }
+  .lock-form { grid-template-columns:1fr; }.lock-form .field:nth-child(3) { grid-column:auto; }
+  .transaction-form-grid { grid-template-columns:1fr; }.transaction-form-grid .field.full { grid-column:auto; }
+  .lock-list > div { align-items:flex-start; flex-direction:column; }
+}
