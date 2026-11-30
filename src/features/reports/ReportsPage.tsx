@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Archive, BarChart3, CalendarDays, Download, FileSpreadsheet, RefreshCw, ShieldCheck, Table2, Wallet, X } from "lucide-react";
+import { Archive, BarChart3, CalendarDays, FileSpreadsheet, RefreshCw, ShieldCheck, Table2, Wallet, X } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import StatusPill from "../../components/StatusPill";
 import { db } from "../../lib/db";
