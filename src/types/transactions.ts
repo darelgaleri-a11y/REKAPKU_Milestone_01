@@ -2,7 +2,7 @@ import type { ParsedTransactionType } from "./import";
 
 export type TransactionStatus = "draft" | "confirmed" | "void";
 export type TransactionSource = "manual" | "whatsapp_import";
-export type AuditAction = "created" | "updated" | "confirmed" | "voided" | "restored" | "period_locked" | "period_unlocked";
+export type AuditAction = "created" | "updated" | "confirmed" | "voided" | "deleted" | "restored" | "period_locked" | "period_unlocked";
 
 export type FinancialTransaction = {
   id: string;

@@ -1,0 +1,108 @@
+diff --git a/src/features/whatsapp-import/parser.ts b/src/features/whatsapp-import/parser.ts
+--- a/src/features/whatsapp-import/parser.ts
++++ b/src/features/whatsapp-import/parser.ts
+@@ -87,1 +87,1 @@
+-    return Number.isSafeInteger(amount) && amount > 0
++    return Number.isSafeInteger(amount) && amount >= 0
+@@ -94,1 +94,1 @@
+-    return Number.isSafeInteger(amount) && amount > 0 ? { amount } : null;
++    return Number.isSafeInteger(amount) && amount >= 0 ? { amount } : null;
+@@ -98,1 +98,1 @@
+-    return Number.isSafeInteger(amount) && amount > 0 ? { amount } : null;
++    return Number.isSafeInteger(amount) && amount >= 0 ? { amount } : null;
+
+diff --git a/src/features/whatsapp-import/WhatsAppImportPage.tsx b/src/features/whatsapp-import/WhatsAppImportPage.tsx
+--- a/src/features/whatsapp-import/WhatsAppImportPage.tsx
++++ b/src/features/whatsapp-import/WhatsAppImportPage.tsx
+@@ -117,1 +117,3 @@
+-      setNotice("Kandidat disetujui dan disimpan sebagai transaksi terkonfirmasi, dengan bukti sumber tetap terhubung.");
++      setNotice(item.reportStatus === "reported" && item.amount === 0
++        ? "Laporan Rp0 disetujui sebagai penanda laporan; tidak dibuat transaksi kas."
++        : "Kandidat disetujui dan disimpan sebagai transaksi terkonfirmasi, dengan bukti sumber tetap terhubung.");
+@@ -224,1 +226,1 @@
+-                    <label className="field"><span>Nominal (Rp)</span><input type="number" min="1" step="1" disabled={item.reportStatus !== "reported"} value={item.amount ?? ""} onChange={(e) => void updateItem(item, { amount: e.target.value === "" ? null : Number(e.target.value) })} placeholder="Masukkan nominal"/></label>
++                    <label className="field"><span>Nominal (Rp)</span><input type="number" min="0" step="1" disabled={item.reportStatus !== "reported"} value={item.amount ?? ""} onChange={(e) => void updateItem(item, { amount: e.target.value === "" ? null : Number(e.target.value) })} placeholder="Masukkan nominal"/></label>
+@@ -232,1 +234,1 @@
+-                        <button className="text-button" onClick={() => void updateItem(item, { duplicateOf: null, conflict: false, warnings: item.warnings.filter((w) => !w.toLowerCase().includes("duplikat") && !w.toLowerCase().includes("revisi")) })}>Bukan duplikat / konflik</button>
++                        <button className="text-button" onClick={() => void updateItem(item, { duplicateOf: null, conflict: false, warnings: item.warnings.filter((w) => !/duplikat|revisi|sudah ada|konflik/i.test(w)) })}>Bukan duplikat / konflik</button>
+@@ -242,1 +244,1 @@
+-                        <button className="button primary" disabled={!item.unitId || !item.reportDate || Boolean(item.duplicateOf) || item.conflict || (item.reportStatus === "reported" && (!item.amount || item.amount <= 0)) || item.reportStatus === "missing"} onClick={() => void approve(item)}><Check size={14}/> Setujui</button>
++                        <button className="button primary" disabled={!item.unitId || !item.reportDate || Boolean(item.duplicateOf) || item.conflict || (item.reportStatus === "reported" && (item.amount === null || !Number.isSafeInteger(item.amount) || item.amount < 0)) || item.reportStatus === "missing"} onClick={() => void approve(item)}><Check size={14}/> Setujui</button>
+
+diff --git a/src/features/transactions/TransactionsPage.tsx b/src/features/transactions/TransactionsPage.tsx
+--- a/src/features/transactions/TransactionsPage.tsx
++++ b/src/features/transactions/TransactionsPage.tsx
+@@ -14,1 +14,4 @@
+-const today = () => new Date().toISOString().slice(0,10);
++const today = () => {
++  const date = new Date();
++  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
++};
+
+diff --git a/src/features/ai-analysis/analyticsRepository.ts b/src/features/ai-analysis/analyticsRepository.ts
+--- a/src/features/ai-analysis/analyticsRepository.ts
++++ b/src/features/ai-analysis/analyticsRepository.ts
+@@ -1,1 +1,2 @@
+ import { db } from "../../lib/db";
++import { sha256Hex } from "../../lib/crypto";
+@@ -17,5 +18,0 @@
+-function fnvHash(value: string): string {
+-  let hash = 2166136261;
+-  for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+-  return (hash >>> 0).toString(16).padStart(8, "0");
+-}
+@@ -66,1 +62,1 @@
+-    datasetHash: fnvHash(canonical), generatedAt: new Date().toISOString()
++    datasetHash: await sha256Hex(canonical), generatedAt: new Date().toISOString()
+
+diff --git a/src/features/whatsapp-import/parser.test.ts b/src/features/whatsapp-import/parser.test.ts
+--- a/src/features/whatsapp-import/parser.test.ts
++++ b/src/features/whatsapp-import/parser.test.ts
+@@ -19,5 +19,11 @@
+   it("distinguishes LIBUR from zero income", () => {
+     const result = parseWhatsAppText("OMI Putri LIBUR", units);
+     expect(result.items[0].reportStatus).toBe("holiday");
+     expect(result.items[0].amount).toBeNull();
+   });
++
++  it("keeps an explicit Rp0 as a reported marker, not a missing report", () => {
++    const result = parseWhatsAppText("[29/11/2026, 08:15] Admin: OMI Putra pendapatan Rp 0", units);
++    expect(result.items[0].reportStatus).toBe("reported");
++    expect(result.items[0].amount).toBe(0);
++  });
+
+diff --git a/src/features/transactions/transactionRepository.test.ts b/src/features/transactions/transactionRepository.test.ts
+--- a/src/features/transactions/transactionRepository.test.ts
++++ b/src/features/transactions/transactionRepository.test.ts
+@@ -27,7 +27,8 @@
+   it("soft deletes without removing the record", async () => {
+     const tx = await createManualTransaction(input);
+     await softDeleteTransaction(tx.id,"Salah input");
+     const saved = await db.transactions.get(tx.id);
+     expect(saved).toBeTruthy();
+     expect((saved as {deletedAt:string|null}).deletedAt).toBeTruthy();
++    expect((await db.auditLogs.where("entityId").equals(tx.id).toArray()).some((entry) => entry.action === "deleted")).toBe(true);
+   });
+@@ -34,4 +35,15 @@
+   it("blocks changes inside a locked period", async () => {
+     await lockPeriod("2026-11-01","2026-11-30","Tutup buku");
+     await expect(createManualTransaction(input)).rejects.toThrow("terkunci");
+   });
++  it("rejects invalid calendar dates", async () => {
++    await expect(createManualTransaction({ ...input, reportDate:"2026-02-31" })).rejects.toThrow("Tanggal transaksi tidak valid");
++  });
++  it("prevents overlapping period locks requested concurrently", async () => {
++    const results = await Promise.allSettled([
++      lockPeriod("2026-12-01","2026-12-31","Tutup buku A"),
++      lockPeriod("2026-12-15","2027-01-15","Tutup buku B")
++    ]);
++    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
++    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
++  });
+
+diff --git a/docs/05_SECURITY_DESIGN.md b/docs/05_SECURITY_DESIGN.md
+--- a/docs/05_SECURITY_DESIGN.md
++++ b/docs/05_SECURITY_DESIGN.md
+@@ -42,1 +42,1 @@
+-- Angka yang dihasilkan model dibandingkan dengan metrics snapshot yang dihitung server.
++- Backend memvalidasi struktur dan konsistensi aritmetika snapshot agregat yang dikirim client. Backend belum menghitung ulang agregat dari ledger cloud; karena itu hasil Cloud AI tetap berupa penjelasan kualitatif dan bukan verifikasi independen atas angka keuangan.
