@@ -69,6 +69,14 @@ export async function calculateAnalytics(filters: AnalyticsFilters): Promise<Ana
 export function getComparisonRange(startDate: string, endDate: string) { return previousRange(startDate, endDate); }
 export function getDateRangeLength(startDate: string, endDate: string) { return daysBetween(startDate, endDate); }
 
+/**
+ * Insight IDs produced by insightBuilder are intentionally stable labels (for example
+ * "comparison-0"). They are not database primary keys. Scope them to the analysis run
+ * before storing so rerunning the same period cannot collide with a previous run.
+ */
+export function makeStoredInsightId(runId: string, insightId: string): string {
+  return `${runId}:${insightId}`;
+}
 
 function makeId(): string { return globalThis.crypto?.randomUUID?.() ?? `analysis-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 export async function runLocalAnalysis(filters: AnalyticsFilters): Promise<{ run: StoredAnalysisRun; insights: StoredAnalysisInsight[] }> {
@@ -82,7 +90,15 @@ export async function runLocalAnalysis(filters: AnalyticsFilters): Promise<{ run
     status: metrics.totals.transactionCount ? "completed" : "insufficient_data",
     metricsSnapshot: metrics, summary: built.summary, createdAt
   };
-  const insights: StoredAnalysisInsight[] = built.insights.map((insight: AnalysisInsight) => ({ ...insight, runId: run.id, feedback: null, createdAt }));
+  // Each analysis run gets its own namespace for insight primary keys. Existing
+  // legacy rows with IDs like "comparison-0" remain readable and are not overwritten.
+  const insights: StoredAnalysisInsight[] = built.insights.map((insight: AnalysisInsight) => ({
+    ...insight,
+    id: makeStoredInsightId(run.id, insight.id),
+    runId: run.id,
+    feedback: null,
+    createdAt
+  }));
   await db.transaction("rw", db.analysisRuns, db.analysisInsights, async () => {
     await db.analysisRuns.add(run);
     if (insights.length) await db.analysisInsights.bulkAdd(insights);

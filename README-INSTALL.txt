@@ -1,37 +1,45 @@
-# REKAPKU — perbaikan error TransactionsPage
+# REKAPKU — AI Analysis duplicate insight ID fix
 
-Paket ini berisi:
-- `src/features/transactions/TransactionsPage.tsx` — versi yang dibetulkan dengan API `useLiveQuery` dua argumen, tipe hasil eksplisit, dan fallback array saat data masih dimuat.
-- `package.json` — menambahkan `dexie-react-hooks` versi `^4.4.0`.
+## Penyebab
 
-## Cara memasang di Windows
+`insightBuilder.ts` menghasilkan ID label yang stabil seperti `comparison-0`, `contribution-1`, dan `coverage-2`. Tetapi `analysisInsights` menggunakan `id` sebagai primary key global di IndexedDB.
 
-1. Ekstrak ZIP ke folder sementara.
-2. Salin `src/features/transactions/TransactionsPage.tsx` ke lokasi yang sama di proyek REKAPKU (timpa file lama).
-3. Tambahkan dependency berikut pada bagian `dependencies` di `package.json` proyek:
+Saat analisis dijalankan ulang, `bulkAdd()` mencoba memasukkan kembali primary key yang sama dan memicu `ConstraintError: Key already exists in the object store`.
 
-   ```json
-   "dexie-react-hooks": "^4.4.0"
-   ```
+## Perbaikan
 
-   Jangan mengganti seluruh `package.json` proyek jika ada dependency lain yang tidak tercantum pada file contoh paket ini.
+Ganti file berikut di proyek REKAPKU:
 
-4. Buka terminal pada folder proyek dan jalankan:
+`src/features/ai-analysis/analyticsRepository.ts`
 
-   ```powershell
-   npm install dexie-react-hooks@4.4.0
-   npm run typecheck
-   npm run build
-   ```
+dengan file dalam folder ZIP pada path yang sama.
 
-   File halaman ini sengaja memakai hanya dua argumen `useLiveQuery` agar sesuai dengan signature hook yang tersedia pada instalasi yang melaporkan error `Expected 1-2 arguments`.
+File ini mengubah ID yang disimpan menjadi gabungan ID run dan ID insight, misalnya:
 
-   `npm install` akan memperbarui `package-lock.json` secara otomatis.
+`<analysis-run-uuid>:comparison-0`
 
-5. Jika VS Code masih menampilkan error lama setelah instalasi berhasil, jalankan `TypeScript: Restart TS Server` dari Command Palette, atau tutup dan buka kembali VS Code.
+Dengan begitu:
+- Insight yang sama dari analisis berbeda memiliki primary key berbeda.
+- ID tetap konsisten dalam satu run.
+- Riwayat insight lama yang memakai ID `comparison-0` tidak dihapus atau ditimpa.
+- Feedback tetap merujuk ke primary key insight yang disimpan.
 
-## Catatan kompatibilitas
+Juga disertakan `analyticsRepository.test.ts` dengan tes untuk memastikan ID antar-run tidak bertabrakan.
 
-Versi `dexie-react-hooks` 4.4.x memerlukan Dexie 4.2.x atau lebih baru. Lockfile repository yang diperiksa menggunakan Dexie 4.4.7, sehingga kompatibel. Sumber: https://www.npmjs.com/package/dexie-react-hooks
+## Cara memasang (Windows)
 
-Paket ini adalah perbaikan untuk file halaman transaksi dan dependency terkait, bukan ZIP seluruh repository.
+1. Tutup Vite dengan `Ctrl+C`.
+2. Backup file lama `src/features/ai-analysis/analyticsRepository.ts`.
+3. Timpa file itu dengan file dari ZIP.
+4. (Opsional tetapi disarankan) Timpa `analyticsRepository.test.ts` dengan file tes dari ZIP.
+5. Jalankan:
+
+```powershell
+npm run test -- src/features/ai-analysis/analyticsRepository.test.ts
+npm run typecheck
+npm run build
+```
+
+Tidak perlu menghapus database browser, tidak perlu menghapus riwayat analisis lama, dan tidak perlu menjalankan migrasi Dexie untuk perbaikan ini.
+
+Catatan: ZIP ini berisi patch file AI Analysis, bukan keseluruhan repository. Build penuh belum dijalankan pada komputer proyek lokal.
