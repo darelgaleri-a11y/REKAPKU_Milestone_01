@@ -1,45 +1,43 @@
-# REKAPKU — AI Analysis duplicate insight ID fix
+# REKAPKU — Supabase database typing fix
 
-## Penyebab
+Patch ini ditujukan untuk 9 error TypeScript pada `src/features/sync/syncService.ts`.
 
-`insightBuilder.ts` menghasilkan ID label yang stabil seperti `comparison-0`, `contribution-1`, dan `coverage-2`. Tetapi `analysisInsights` menggunakan `id` sebagai primary key global di IndexedDB.
+## Akar masalah
 
-Saat analisis dijalankan ulang, `bulkAdd()` mencoba memasukkan kembali primary key yang sama dan memicu `ConstraintError: Key already exists in the object store`.
+`createClient()` pada `src/lib/supabaseCloud.ts` dibuat tanpa generic Database. Akibatnya, Supabase tidak mempunyai metadata tabel/RPC dan operasi `.from()` / `.rpc()` menghasilkan tipe `never` atau parameter `undefined`.
 
-## Perbaikan
+## Isi paket
 
-Ganti file berikut di proyek REKAPKU:
+- `database.types.ts` — tipe untuk `profiles`, `business_units`, `transactions`, `device_sessions`, `cloud_ai_consents`, dan RPC yang dipakai aplikasi.
+- `apply-supabase-types.mjs` — script yang memperbarui import, alias tipe client, dan pemanggilan `createClient` agar seluruh aplikasi memakai `Database`.
+- Definisi dibuat berdasarkan `database/schema_postgres.sql`, `supabase/migrations/003_cloud_ai_gateway.sql`, dan `supabase/migrations/005_cloud_sync.sql`.
 
-`src/features/ai-analysis/analyticsRepository.ts`
+## Cara memasang (Windows PowerShell)
 
-dengan file dalam folder ZIP pada path yang sama.
-
-File ini mengubah ID yang disimpan menjadi gabungan ID run dan ID insight, misalnya:
-
-`<analysis-run-uuid>:comparison-0`
-
-Dengan begitu:
-- Insight yang sama dari analisis berbeda memiliki primary key berbeda.
-- ID tetap konsisten dalam satu run.
-- Riwayat insight lama yang memakai ID `comparison-0` tidak dihapus atau ditimpa.
-- Feedback tetap merujuk ke primary key insight yang disimpan.
-
-Juga disertakan `analyticsRepository.test.ts` dengan tes untuk memastikan ID antar-run tidak bertabrakan.
-
-## Cara memasang (Windows)
-
-1. Tutup Vite dengan `Ctrl+C`.
-2. Backup file lama `src/features/ai-analysis/analyticsRepository.ts`.
-3. Timpa file itu dengan file dari ZIP.
-4. (Opsional tetapi disarankan) Timpa `analyticsRepository.test.ts` dengan file tes dari ZIP.
-5. Jalankan:
+1. Ekstrak ZIP.
+2. Salin `database.types.ts` ke `src/lib/database.types.ts` di proyek.
+3. Salin `apply-supabase-types.mjs` ke folder utama proyek (sejajar dengan `package.json`).
+4. Buka terminal di folder utama proyek lalu jalankan:
 
 ```powershell
-npm run test -- src/features/ai-analysis/analyticsRepository.test.ts
+node .\apply-supabase-types.mjs
 npm run typecheck
 npm run build
 ```
 
-Tidak perlu menghapus database browser, tidak perlu menghapus riwayat analisis lama, dan tidak perlu menjalankan migrasi Dexie untuk perbaikan ini.
+Script memperbarui tiga bagian di `src/lib/supabaseCloud.ts`:
+- Menghapus `@ts-ignore` lama dan mengimpor `Database`.
+- Mengubah alias menjadi `ReturnType<typeof createClient<Database>>`, agar tipe tetap terbawa ke `getSupabaseClient()` dan semua pemanggilnya.
+- Mengubah pembuatan client menjadi `createClient<Database>(...)`.
 
-Catatan: ZIP ini berisi patch file AI Analysis, bukan keseluruhan repository. Build penuh belum dijalankan pada komputer proyek lokal.
+Script berhenti dengan pesan error jika bentuk source tidak cocok; ia tidak menimpa seluruh file.
+
+## Jika masih ada error
+
+- Pastikan `@supabase/supabase-js` sudah terpasang (`npm install @supabase/supabase-js`).
+- Jalankan `TypeScript: Restart TS Server` di VS Code.
+- Kirim output error terbaru secara lengkap. Jangan menambahkan `as any` pada operasi database untuk menutupi masalah tipe.
+
+## Catatan verifikasi
+
+ZIP dan script Node sudah diperiksa. Build/typecheck penuh belum dijalankan pada komputer lokal proyek.

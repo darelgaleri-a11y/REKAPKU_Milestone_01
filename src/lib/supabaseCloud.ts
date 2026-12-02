@@ -1,8 +1,8 @@
-// @ts-ignore -- Supabase dependency is intentionally provided by the application's package setup.
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
 import type { AnalysisMetrics } from "../features/ai-analysis/analyticsTypes";
 
-type SupabaseClient = ReturnType<typeof createClient>;
+type SupabaseClient = ReturnType<typeof createClient<Database>>;
 
 export const CLOUD_AI_POLICY_VERSION = "2026-11-v1";
 export const CLOUD_AI_SCOPES = ["aggregated_financial_metrics", "qualitative_ai_explanation"] as const;
@@ -52,7 +52,7 @@ function getSessionStorage(): Storage {
 
 function getClient(): SupabaseClient {
   if (!url || !anonKey) throw new Error("Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.");
-  if (!client) client = createClient(url, anonKey, {
+  if (!client) client = createClient<Database>(url, anonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
