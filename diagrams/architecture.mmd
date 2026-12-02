@@ -1,0 +1,16 @@
+flowchart TB
+ U[Admin/Petugas] --> PWA[PWA UI]
+ PWA --> PARSER[WhatsApp Parser]
+ PWA --> MANUAL[Manual Entry]
+ PARSER --> REVIEW[Preview & Approval]
+ MANUAL --> DOMAIN[Domain Rules]
+ REVIEW --> DOMAIN
+ DOMAIN --> REPO[Repository Layer]
+ REPO --> IDB[(IndexedDB)]
+ REPO --> OUTBOX[Sync Outbox]
+ PWA --> XLSX[XLSX / JSON Export]
+ SW[Service Worker] --> PWA
+ OUTBOX --> SYNC[Sync Engine]
+ SYNC --> AUTH[Supabase Auth]
+ SYNC --> PG[(PostgreSQL)]
+ PG --> RLS[Row Level Security]

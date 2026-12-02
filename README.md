@@ -1,71 +1,41 @@
-# REKAPKU — Milestone 07
+# REKAPKU — Project Pack v0.2
 
-REKAPKU adalah aplikasi PWA offline-first untuk pencatatan dan rekap keuangan unit usaha. Implementasi ini melanjutkan source kumulatif M01–M06, bukan proyek baru.
+Paket desain REKAPKU yang diperbarui dengan **AI Analisa Pendapatan** dan sistem desain UI yang lebih profesional.
 
-## Status milestone
+## Pembaruan v0.2
+- Modul AI Analisa Pendapatan: tren, perbandingan periode, kontribusi unit, anomali, kelengkapan laporan, dan proyeksi bersyarat.
+- Analisis numerik dihitung secara deterministik; AI generatif hanya membantu menjelaskan temuan.
+- Mode offline tetap menyediakan analisis statistik lokal. Analisis berbasis LLM online bersifat opsional dan memerlukan persetujuan.
+- Raw chat WhatsApp, nomor telepon, dan isi pesan tidak dikirim ke AI. Analisis menggunakan agregat keuangan yang sudah diminimalkan.
+- UI diperbarui dengan design system profesional, dashboard analitik, dan halaman AI Analysis.
+- Database ditambah tabel `analysis_runs` dan `analysis_insights`.
+- Security design diperbarui untuk risiko prompt injection, privasi AI, validasi output, dan audit analisis.
 
-| Milestone | Cakupan |
-|---|---|
-| M01 | PWA, IndexedDB, design system, master unit |
-| M02 | Import WhatsApp, parser, preview, bukti sumber, approval |
-| M03 | Ledger transaksi, input manual, koreksi, audit, soft delete, void, period lock |
-| M04 | Dashboard, laporan harian/bulanan/tahunan, rekap unit/kategori, XLSX, backup/restore |
-| M05 | Analytics engine lokal dan halaman AI Analysis |
-| M06 | Cloud AI opsional, Supabase Auth, gateway dan consent |
-| M07 | Security hardening, cloud sync, outbox, konflik dan sesi perangkat |
-| M08 | UAT, audit akhir, dan release readiness |
+## Isi paket
+- `docs/01_RPD_PRD.md` — kebutuhan produk dan rencana pengembangan.
+- `docs/02_DATABASE_ERD.md` — model data dan ERD.
+- `docs/03_ARCHITECTURE_TECH_STACK.md` — arsitektur offline-first dan integrasi AI.
+- `docs/04_WIREFRAME_UI.md` — spesifikasi UI profesional.
+- `docs/05_SECURITY_DESIGN.md` — desain keamanan.
+- `docs/07_DECISIONS_AND_OPEN_QUESTIONS.md` — asumsi dan keputusan terbuka.
+- `docs/08_IMPLEMENTATION_BACKLOG.md` — backlog implementasi.
+- `docs/09_AI_REVENUE_ANALYSIS.md` — spesifikasi lengkap fitur analisa AI.
+- `database/schema_postgres.sql` — skema PostgreSQL/Supabase baseline.
+- `database/migrations/002_ai_analysis.sql` — migrasi tabel analisis AI.
+- `diagrams/*.mmd` — diagram Mermaid.
+- `prototype/rekapku-wireframe.html` — prototipe UI interaktif lokal.
+- `tests/06_TEST_PLAN.md` — rencana pengujian.
 
-## Fitur M04
-- Dashboard KPI pemasukan, pengeluaran, selisih, dan impor yang perlu ditinjau.
-- Tren pendapatan dan kontribusi unit.
-- Laporan harian, bulanan, tahunan, per unit, per kategori, dan rincian transaksi.
-- Filter periode dan unit usaha.
-- Export Excel tujuh sheet.
-- Backup database lokal ke JSON dengan checksum SHA-256, opsional terenkripsi AES-256-GCM.
-- Restore dengan validasi, pratinjau jumlah record, dan konfirmasi sebelum penggantian data.
+## Cara melihat prototipe
+Ekstrak ZIP lalu buka `prototype/rekapku-wireframe.html` di browser. Prototipe ini menampilkan contoh UI dan interaksi navigasi, tetapi belum terhubung ke database atau model AI produksi.
 
-## Persyaratan
-- Node.js 20.19+ atau 22.12+.
-- npm 10+.
-- Browser modern dengan IndexedDB, Blob, TextEncoder, dan Web Crypto API.
+## Keputusan AI yang penting
+1. Angka, agregasi, pertumbuhan, dan anomali dihitung oleh fungsi analitik yang dapat diuji, bukan diserahkan ke LLM.
+2. AI menjelaskan hasil dan menyusun rekomendasi berdasarkan data yang disediakan.
+3. AI tidak boleh mengubah, menghapus, atau membuat transaksi.
+4. Jika data tidak cukup, sistem menyatakan analisis belum tersedia, bukan mengarang proyeksi.
+5. Analisis cloud hanya berjalan setelah pengguna mengaktifkannya dan menyetujui pengiriman agregat data.
+6. Hasil AI harus menunjukkan periode, indikator, bukti angka, keterbatasan, dan tingkat keyakinan.
 
-## Menjalankan
-```bash
-npm install
-npm run dev
-```
-
-## Tes dan build
-```bash
-npm test
-npm run build
-npm run preview
-```
-
-## Catatan data dan privasi
-- Database lokal berada di IndexedDB perangkat/browser yang digunakan.
-- File backup dapat memuat raw chat WhatsApp, bukti sumber, transaksi, dan audit. Simpan file di tempat aman.
-- Restore mengganti seluruh data lokal, bukan menggabungkannya. Buat backup terbaru sebelum restore.
-- Selisih pemasukan-pengeluaran bukan laba bersih.
-- Cloud AI opsional memerlukan Supabase dan Edge Function. Sinkronisasi unit/transaksi memerlukan migration 004–005, akun owner/admin, dan profil organisasi aktif.
-
-## Struktur
-- `src/features/transactions/` — ledger dan audit trail.
-- `src/features/reports/` — agregasi, laporan, XLSX, backup, restore.
-- `src/features/whatsapp-import/` — parser dan review impor.
-- `src/lib/db.ts` — database lokal Dexie.
-- `docs/MILESTONE_01.md` sampai `docs/MILESTONE_07.md` — catatan milestone.
-
-Lihat `docs/MILESTONE_06.md` untuk rincian Cloud AI, konfigurasi Supabase, keamanan, pengujian, dan batasan verifikasi.
-
-## Milestone 06 — Optional Cloud AI
-Cloud AI is an explicit opt-in feature behind Supabase Auth, organization consent, a server-side Edge Function, minimized aggregate payloads, strict output validation, server history, and per-user usage limits. M07 adds tenant-secured ledger sync and explicit conflict resolution. See `docs/MILESTONE_06.md`, `docs/MILESTONE_07.md`, and `.env.example`.
-
-## Milestone 07
-Security hardening, tenant-scoped RLS, least-privilege grants, encrypted backup/restore,
-security headers, CI quality gate, cloud sync unit/transaksi, outbox, conflict resolution,
-dan device session management. Lihat `docs/MILESTONE_07.md` serta `docs/VERIFICATION_M07.md`.
-
-## Milestone 08
-UAT pada perangkat Android, staging verification, security test lintas organisasi, backup/restore drill,
-dan release sign-off.
+## Status
+Ini adalah paket desain dan prototipe. Belum merupakan aplikasi produksi, belum terhubung ke Supabase, dan belum terintegrasi dengan penyedia model AI.

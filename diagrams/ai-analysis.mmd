@@ -1,0 +1,14 @@
+flowchart TD
+ A[Confirmed Transactions] --> B[Analytics Aggregator]
+ B --> C[Metrics Snapshot]
+ C --> D[Local Rules & Statistics]
+ D --> E[Local Insight Builder]
+ C --> F{Cloud AI enabled and consented?}
+ F -- No --> E
+ F -- Yes --> G[Data Minimizer]
+ G --> H[Backend AI Gateway]
+ H --> I[LLM Explainer]
+ I --> J[Schema + Evidence Validator]
+ J --> E
+ E --> K[AI Analysis UI]
+ K --> L[Feedback & History]

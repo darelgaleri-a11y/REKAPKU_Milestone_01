@@ -1,0 +1,12 @@
+flowchart TD
+ A[Paste chat / upload TXT] --> B[Normalize text]
+ B --> C[Split source messages]
+ C --> D[Detect report blocks and dates]
+ D --> E[Map unit aliases]
+ E --> F[Extract amount and status]
+ F --> G[Validate totals, duplicates, confidence]
+ G --> H[Preview with source evidence]
+ H --> I{User approves?}
+ I -- No --> J[Edit / reject / save draft]
+ I -- Yes --> K[Create transactions]
+ K --> L[IndexedDB + Sync Outbox]
