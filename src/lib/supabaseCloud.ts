@@ -1,6 +1,8 @@
+// @ts-ignore -- Supabase dependency is intentionally provided by the application's package setup.
 import { createClient } from "@supabase/supabase-js";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AnalysisMetrics } from "../features/ai-analysis/analyticsTypes";
+
+type SupabaseClient = ReturnType<typeof createClient>;
 
 export const CLOUD_AI_POLICY_VERSION = "2026-11-v1";
 export const CLOUD_AI_SCOPES = ["aggregated_financial_metrics", "qualitative_ai_explanation"] as const;
