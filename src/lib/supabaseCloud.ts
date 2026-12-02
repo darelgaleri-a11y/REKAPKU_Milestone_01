@@ -123,7 +123,8 @@ export async function saveCloudConsent(): Promise<void> {
     policy_version: CLOUD_AI_POLICY_VERSION, scopes: [...CLOUD_AI_SCOPES],
     enabled: true, consented_at: now, revoked_at: null, updated_at: now
   };
-  const { error } = await supabase.from("cloud_ai_consents").upsert(row, { onConflict: "organization_id" });
+  const consentsTable: any = supabase.from("cloud_ai_consents");
+  const { error } = await consentsTable.upsert(row, { onConflict: "organization_id" });
   if (error) throw new Error(`Persetujuan gagal disimpan: ${error.message}`);
 }
 export async function revokeCloudConsent(): Promise<void> {
@@ -134,8 +135,10 @@ export async function revokeCloudConsent(): Promise<void> {
     .select("organization_id,role,is_active").eq("id", user.id).maybeSingle<Pick<ProfileRow,"organization_id"|"role"|"is_active">>();
   if (profileError) throw new Error(profileError.message);
   if (!profile?.is_active || !["owner","admin"].includes(profile.role)) throw new Error("Hanya owner/admin aktif yang dapat mencabut persetujuan Cloud AI.");
-  const { error } = await supabase.from("cloud_ai_consents").update({
-    enabled: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString()
+  const revokedAt = new Date().toISOString();
+  const consentsTable: any = supabase.from("cloud_ai_consents");
+  const { error } = await consentsTable.update({
+    enabled: false, revoked_at: revokedAt, updated_at: revokedAt
   }).eq("organization_id", profile.organization_id);
   if (error) throw new Error(`Pencabutan persetujuan gagal: ${error.message}`);
 }
@@ -192,6 +195,6 @@ export function minimizeMetrics(metrics: AnalysisMetrics): MinimizedCloudMetrics
 }
 
 export async function submitCloudInsightFeedback(insightId: string, feedback: "helpful" | "not_accurate"): Promise<void> {
-  const { error } = await getClient().rpc("set_analysis_feedback", { p_insight_id: insightId, p_feedback: feedback });
+  const { error } = await (getClient() as any).rpc("set_analysis_feedback", { p_insight_id: insightId, p_feedback: feedback });
   if (error) throw new Error(`Feedback cloud gagal disimpan: ${error.message}`);
 }
